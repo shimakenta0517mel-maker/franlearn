@@ -715,6 +715,7 @@
   .bookworkspace{display:grid;grid-template-columns:minmax(0,1fr) 260px;gap:18px}.bookstudy,.bookside{min-width:0}.booklessonhead{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:8px 0 16px}.booklessonhead p{font-size:12px;color:var(--muted)}.booklessonhead h3{font-size:21px;margin:5px 0}.booklessonhead>span{white-space:nowrap;font-size:12px;color:var(--muted)}
   .bookmodes{display:flex;border:1px solid var(--line);padding:4px;border-radius:12px;margin-bottom:16px;background:var(--card)}.bookmodes button{flex:1;border:0;border-radius:8px;padding:11px 8px;background:transparent;color:var(--muted);font-size:13px!important}.bookmodes button[aria-pressed=true]{background:var(--bleu);color:white;font-weight:700}
   .bookcard{padding:24px;border:1px solid var(--line);border-radius:16px;background:var(--card);min-height:300px}.bookcardtop{display:flex;justify-content:space-between;font-size:11px;color:var(--muted)}.bookquestion{font-size:21px;line-height:1.8;margin:24px 0;overflow-wrap:anywhere}.bookcard details{font-size:13px;color:var(--muted);margin-bottom:20px}.bookcard summary,.bookpoints summary{cursor:pointer}.bookcard details p{margin-top:8px;color:var(--ink)}.bookreveal{width:100%;padding:13px;border:1px solid var(--bleu);color:var(--bleu);background:transparent;border-radius:11px;font-weight:600}.bookfrench{font-size:23px;line-height:1.65;font-family:Georgia,'Times New Roman',serif;color:var(--bleu);margin:20px 0 8px;overflow-wrap:anywhere}.booksmall{font-size:11px;color:var(--muted);line-height:1.7}.bookgrades{display:flex;gap:10px;margin-top:22px}.bookgrades button{flex:1}.bookcardnav{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:12px 0 20px}.bookcardnav>button{font-size:11px!important;padding:8px}.bookcardnav>div{display:flex;flex-wrap:wrap;gap:4px;justify-content:center}.bookdot{height:26px;min-width:26px;border:0;border-radius:6px;background:var(--card);color:var(--muted);font-size:10px!important}.bookdot[aria-current=true]{background:var(--bleu);color:#fff}.bookdot.is-done{border-bottom:3px solid var(--green)}
+  .bookanswerrow{display:flex;align-items:flex-start;gap:12px;margin:20px 0 8px}.bookanswerrow .bookfrench{flex:1;min-width:0;margin:0}.bookcopy{flex-shrink:0;min-height:44px;white-space:nowrap}.bookcopystatus{margin:0}.bookcopystatus:not(:empty){margin-bottom:8px}
   .bookaudio{border:1px solid var(--line);border-radius:14px;background:var(--card);padding:16px;margin-top:18px}.bookaudiohead{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px;font-size:12px}.bookaudiohead span{font-size:10px;color:var(--muted)}.bookaudio audio{display:block;width:100%;height:44px}.bookaudioopts{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:12px 0;font-size:11px}.bookaudioopts label{display:flex;gap:5px;align-items:center}.bookaudioopts select{border:1px solid var(--line);border-radius:6px;padding:5px;background:var(--card);color:var(--ink)}.bookpoints{border-top:1px solid var(--line);margin-top:20px;padding-top:16px;font-size:13px}.bookpoints ul{padding-left:20px;margin-top:10px}.bookpoints li{margin:8px 0;line-height:1.8}
   .bookcheck{font-size:12px;display:flex;align-items:center;gap:6px;margin:12px 0}.booksentence{padding:16px 0;border-bottom:1px solid var(--line)}.booksentencehead{display:flex;justify-content:space-between;align-items:center;font-size:11px;color:var(--muted);margin-bottom:8px}.booksentence p{line-height:1.8;font-size:15px}.booksentence .bookfrench{font-size:19px;margin-top:7px}.booksentence .bookbtn{padding:5px 10px;min-height:30px;font-size:10px!important}
   .bookside{border:1px solid var(--line);border-radius:14px;background:var(--card);padding:14px;align-self:start}.booksearchlabel{display:block;font-size:12px;font-weight:600}.booksearchlabel input{display:block;max-width:none;width:100%;min-height:40px;border:1px solid var(--line);border-radius:8px;padding:9px;margin:8px 0;background:var(--bg);color:var(--ink)}.bookfilters{display:flex;gap:4px;margin-bottom:8px}.bookfilters button{flex:1;border:0;border-radius:7px;padding:7px 2px;background:transparent;color:var(--muted);font-size:11px!important}.bookfilters button[aria-pressed=true]{background:var(--bleu);color:white}#bookBrowse{max-height:540px;overflow-y:auto;overscroll-behavior:contain;margin-top:8px}.bookbrowseitem{display:block;width:100%;text-align:left;border:0;border-top:1px solid var(--line);background:transparent;color:var(--ink);padding:12px 5px}.bookbrowseitem b{display:block;font-size:12px;line-height:1.6}.bookbrowseitem span{display:block;font-size:10px;color:var(--muted);margin-top:4px}.bookbrowseitem[aria-current=true]{color:var(--bleu);font-weight:700}.bookempty{padding:20px 5px;color:var(--muted);font-size:12px}.booksource{font-size:10px;color:var(--muted);margin-top:24px;line-height:1.8}.booksource a{color:inherit}
@@ -979,7 +980,7 @@
         <div class="booklessonhead"><div><p id="bookLessonMeta"></p><h3 id="bookLessonTitle" tabindex="-1"></h3><p id="bookHeading" lang="fr"></p></div><span id="bookLessonProgress"></span></div>
         <div class="bookmodes" role="group" aria-label="書籍の練習方法"><button id="bookPracticeMode" type="button" aria-pressed="true">日本語から練習</button><button id="bookListenMode" type="button" aria-pressed="false">本の順番で聴く</button><button id="bookHandsfreeMode" type="button" aria-pressed="false">ハンズフリー</button></div>
         <div id="bookPractice">
-          <div class="bookcard" id="bookPracticeCard"><div class="bookcardtop"><span id="bookItemNumber"></span><span id="bookItemMark"></span></div><p class="bookquestion" id="bookQuestion" tabindex="-1"></p><details id="bookHint"><summary>ヒントを見る</summary><p id="bookHintText" lang="fr"></p></details><button class="bookreveal" id="bookReveal" type="button" aria-expanded="false" aria-controls="bookAnswer">答えを表示</button><div id="bookAnswer" hidden><p class="bookfrench" id="bookFrench" lang="fr"></p><button class="bookbtn" id="bookClipPlay" type="button">この例文の原音声</button></div><div class="bookgrades"><button class="bookbtn" id="bookReview" type="button" aria-pressed="false">復習する</button><button class="bookbtn bookprimary" id="bookDone" type="button" aria-pressed="false">覚えた</button></div></div>
+          <div class="bookcard" id="bookPracticeCard"><div class="bookcardtop"><span id="bookItemNumber"></span><span id="bookItemMark"></span></div><p class="bookquestion" id="bookQuestion" tabindex="-1"></p><details id="bookHint"><summary>ヒントを見る</summary><p id="bookHintText" lang="fr"></p></details><button class="bookreveal" id="bookReveal" type="button" aria-expanded="false" aria-controls="bookAnswer">答えを表示</button><div id="bookAnswer" hidden><div class="bookanswerrow"><p class="bookfrench" id="bookFrench" lang="fr"></p><button class="bookbtn bookcopy" id="bookCopy" type="button" aria-label="フランス語の例文を全文コピー">コピー</button></div><p class="booksmall bookcopystatus" id="bookCopyStatus" role="status" aria-live="polite" aria-atomic="true"></p><button class="bookbtn" id="bookClipPlay" type="button">この例文の原音声</button></div><div class="bookgrades"><button class="bookbtn" id="bookReview" type="button" aria-pressed="false">復習する</button><button class="bookbtn bookprimary" id="bookDone" type="button" aria-pressed="false">覚えた</button></div></div>
           <div class="bookcardnav"><button class="bookbtn" id="bookPrevItem" type="button">前の例文</button><div id="bookItemDots" role="group" aria-label="例文を選ぶ"></div><button class="bookbtn" id="bookNextItem" type="button">次の例文</button></div>
         </div>
         <div id="bookListen" hidden><p class="booksmall">原音声を聴きながら、日本語からフランス語を口に出してみましょう。</p><label class="bookcheck"><input id="bookShowAnswers" type="checkbox">フランス語の答えを表示</label><div id="bookSentenceList"></div></div>
@@ -16541,7 +16542,7 @@ function _silentWav(sec){
 function kaStart(){try{if(!_ka){_ka=new Audio(_silentWav(0.5));_ka.loop=true;_ka.volume=0.001;_ka.preload='auto';}if(_ka.paused){const p=_ka.play();if(p&&p.catch)p.catch(()=>{});}}catch(e){}}
 function kaStop(){try{if(_ka)_ka.pause();}catch(e){}}
 // 実機切り分け用の診断（ビルド識別／indexロード状況／直近に実際に鳴った音源）
-const BUILD_ID='1129-1058'; // deploy-gh.ps1 が本番反映時に日時スタンプへ自動置換する
+const BUILD_ID='1129-1456'; // deploy-gh.ps1 が本番反映時に日時スタンプへ自動置換する
 let _lastSrc='—';
 function setDiag(){var e=document.getElementById('setDiag');if(!e)return;
   e.textContent='診断: ビルド '+BUILD_ID+' ／ AI音声index 仏'+audioSet.size+'・男'+audioSetM.size+'・日'+audioSetJa.size+' ／ 直近の音源: '+_lastSrc;}
@@ -18050,7 +18051,7 @@ const bookSaved=ls('fl_book_nav','{}')||{};
 let bookLessonId=BOOK_DATA.lessons.some(l=>l.lesson===bookSaved.lesson)?bookSaved.lesson:BOOK_DATA.lessons[0].lesson;
 let bookItemIndex=Number.isInteger(bookSaved.item)&&bookSaved.item>=0&&bookSaved.item<10?bookSaved.item:0;
 let bookMethod=['listen','handsfree'].includes(bookSaved.method)?bookSaved.method:'practice',bookFilter='all',bookReady=false;
-let bookPlayRequest=0;
+let bookPlayRequest=0,bookCopyRequest=0;
 function bookCurrentLesson(){return BOOK_DATA.lessons.find(l=>l.lesson===bookLessonId)||BOOK_DATA.lessons[0];}
 function bookCurrentItem(){return bookCurrentLesson().items[bookItemIndex];}
 function bookSavePosition(){const nav={lesson:bookLessonId,item:bookItemIndex,method:bookMethod};if(bookMethod==='handsfree')nav.hf=bookHFSnapshot();sv('fl_book_nav',nav);}
@@ -18095,6 +18096,7 @@ function bookUpdateProgress(){
 }
 function bookRenderCard(){
   const l=bookCurrentLesson(),it=bookCurrentItem(),mark=bookProgress[it.id]||'';
+  bookCopyRequest++;bookEl('bookCopy').disabled=false;bookEl('bookCopyStatus').textContent='';
   bookEl('bookItemNumber').textContent='例文 '+(bookItemIndex+1)+' / '+l.items.length;
   bookEl('bookItemMark').textContent=mark==='done'?'覚えた':mark==='review'?'復習中':'';
   bookEl('bookQuestion').textContent=it.ja;bookEl('bookFrench').textContent=it.fr;
@@ -18147,6 +18149,24 @@ function bookGrade(value){
   sv('fl_book_progress',bookProgress);bookUpdateProgress();
   const shown=!bookEl('bookAnswer').hidden;bookRenderCard();if(shown){bookEl('bookAnswer').hidden=false;bookEl('bookReveal').setAttribute('aria-expanded','true');bookEl('bookReveal').textContent='答えを隠す';}bookRenderBrowse();
 }
+function bookCopyFallback(text){
+  const active=document.activeElement,field=document.createElement('textarea');
+  field.value=text;field.readOnly=true;field.style.cssText='position:fixed;top:0;left:-9999px;font-size:16px';
+  document.body.appendChild(field);
+  try{field.focus({preventScroll:true});field.select();field.setSelectionRange(0,text.length);return document.execCommand('copy');}
+  finally{field.remove();if(active?.isConnected)active.focus({preventScroll:true});}
+}
+async function bookCopyFrench(){
+  if(mode!=='book'||bookMethod!=='practice'||bookEl('bookAnswer').hidden)return;
+  const text=bookCurrentItem().fr,request=++bookCopyRequest,button=bookEl('bookCopy'),status=bookEl('bookCopyStatus');
+  button.disabled=true;status.textContent='';let copied=false;
+  try{if(navigator.clipboard?.writeText){await navigator.clipboard.writeText(text);copied=true;}}catch(e){}
+  if(!copied&&request===bookCopyRequest&&mode==='book'&&bookMethod==='practice'){
+    try{copied=bookCopyFallback(text);}catch(e){}
+  }
+  if(request!==bookCopyRequest)return;
+  button.disabled=false;status.textContent=copied?'フランス語の全文をコピーしました。':'コピーできませんでした。フランス語を長押ししてコピーしてください。';
+}
 function bookInitialize(){
   if(bookReady)return;bookReady=true;bookHFInitialize();
   const chapter=bookEl('bookChapter');[...new Set(BOOK_DATA.lessons.map(l=>l.chapter))].forEach(n=>{const l=BOOK_DATA.lessons.find(x=>x.chapter===n),o=bookNode('option','第'+n+'章 '+l.chapterTitle);o.value=n;chapter.appendChild(o);});
@@ -18157,7 +18177,7 @@ function bookInitialize(){
   bookEl('bookPrevItem').onclick=()=>bookPickItem(bookItemIndex-1);bookEl('bookNextItem').onclick=()=>bookPickItem(bookItemIndex+1);
   bookEl('bookReveal').onclick=()=>{const answer=bookEl('bookAnswer');answer.hidden=!answer.hidden;bookEl('bookReveal').setAttribute('aria-expanded',answer.hidden?'false':'true');bookEl('bookReveal').textContent=answer.hidden?'答えを表示':'答えを隠す';if(!answer.hidden){bookAudio.currentTime=0;bookResume();}};
   bookEl('bookDone').onclick=()=>bookGrade('done');bookEl('bookReview').onclick=()=>bookGrade('review');
-  bookEl('bookClipPlay').onclick=bookResume;bookEl('bookShowAnswers').onchange=bookRenderSentences;
+  bookEl('bookClipPlay').onclick=bookResume;bookEl('bookCopy').onclick=bookCopyFrench;bookEl('bookShowAnswers').onchange=bookRenderSentences;
   bookEl('bookSearch').oninput=bookRenderBrowse;
   document.querySelectorAll('[data-book-filter]').forEach(b=>{b.onclick=()=>{bookFilter=b.dataset.bookFilter;document.querySelectorAll('[data-book-filter]').forEach(x=>x.setAttribute('aria-pressed',x===b?'true':'false'));bookRenderBrowse();};});
   bookEl('bookRate').onchange=()=>{bookAudio.playbackRate=bookMethod==='handsfree'?bookHFRate():Number(bookEl('bookRate').value)||1;};
