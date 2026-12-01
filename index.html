@@ -758,6 +758,16 @@
   body.dark .wordlinks>summary{color:#7db4ff}.flash .wordlinks{width:100%;font-size:14px}
 .bookwordsource{border-top:1px solid var(--line);margin-top:14px;padding-top:12px;font-size:12px;color:var(--muted)}
 .bookwordsource summary{cursor:pointer;line-height:1.6}.bookwordexamples{display:grid;gap:8px;margin-top:8px;max-height:300px;overflow:auto}.bookwordexample{display:grid;gap:5px;text-align:left;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:10px;min-height:44px;font:inherit;cursor:pointer}.bookwordexample [lang=fr]{font-size:14px;line-height:1.5}.bookvocabentry{margin:12px 0 18px}#bookVocabBar{flex-wrap:wrap}#bookVocabBar button{min-height:44px}
+.bookwordexample[aria-pressed="true"]{border-color:var(--bleu);box-shadow:inset 3px 0 var(--bleu)}.bookwordstatus{font-size:12px;line-height:1.6;margin-top:8px}.bookwordstatus:empty{display:none}
+.jp-visibility-bar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:12px 0;color:var(--muted);font-size:12px}
+.jp-visibility-bar[hidden]{display:none}
+.jp-visibility-bar button,.jp-card-toggle{min-height:44px;padding:8px 12px;border:1px solid var(--line);border-radius:9px;background:var(--card);color:var(--ink);font:inherit;cursor:pointer}
+.jp-visibility-bar button{font-weight:600}
+.jp-visibility-bar button[aria-pressed=true]{border-color:var(--bleu);color:var(--bleu)}
+.jp-card-toggle{margin-left:auto;font-size:11px;flex-shrink:0}
+#learnView .card.jp-concealed .jp,#learnView .card.jp-concealed .exjp,#learnView .card.jp-concealed .wl-jp,#learnView .card.jp-concealed .wl-note,#learnView .card.jp-concealed .note{display:none!important}
+
+
 </style>
 </head>
 <body>
@@ -851,6 +861,7 @@
       <label><input type="checkbox" id="lpEx" checked> 例文も読む</label>
       <button type="button" class="hfsetlink" id="lpSetLink" title="速さ・音の間隔・語の間隔を調整"><svg class="ic" viewBox="0 0 24 24"><path d="M19.43 12.98c.04-.32.07-.64.07-.98s-.03-.66-.07-.98l2.11-1.65c.19-.15.24-.42.12-.64l-2-3.46c-.12-.22-.39-.3-.61-.22l-2.49 1c-.52-.4-1.08-.73-1.69-.98l-.38-2.65A.49.49 0 0 0 14 1h-4c-.25 0-.46.18-.49.42l-.38 2.65c-.61.25-1.17.59-1.69.98l-2.49-1c-.23-.09-.49 0-.61.22l-2 3.46c-.13.22-.07.49.12.64l2.11 1.65c-.04.32-.07.65-.07.98s.03.66.07.98l-2.11 1.65c-.19.15-.24.42-.12.64l2 3.46c.12.22.39.3.61.22l2.49-1c.52.4 1.08.73 1.69.98l.38 2.65c.03.24.24.42.49.42h4c.25 0 .46-.18.49-.42l.38-2.65c.61-.25 1.17-.59 1.69-.98l2.49 1c.23.09.49 0 .61-.22l2-3.46c.12-.22.07-.49-.12-.64l-2.11-1.65zM12 15.5A3.5 3.5 0 1 1 12 8.5a3.5 3.5 0 0 1 0 7z"/></svg> 速さ・間隔</button>
     </div>
+    <div class="jp-visibility-bar" id="learnJapaneseBar"><button type="button" id="learnJapaneseToggle" aria-pressed="false">日本語を隠す</button><span>意味・例文訳をまとめて切り替え</span></div>
     <div class="levelhead" id="levelhead"></div>
     <div class="grid" id="grid"></div>
   </section>
@@ -16988,9 +16999,9 @@ async function resolveUrl(text,lang){
   return null;
 }
 function setMedia(title,sub){if(!('mediaSession' in navigator))return;try{navigator.mediaSession.metadata=new MediaMetadata({title:(title||'FranLearn'),artist:(sub||'FranLearn — フランス語'),album:'FranLearn'});navigator.mediaSession.playbackState='playing';}catch(e){}}
-let curAudio=null,_curFin=null,_audioEl=null;
+let curAudio=null,_curFin=null,_audioEl=null,tapSpeakRequest=0;
 // fin(ok): true=played ok, false=failed (caller may fall back), 'cancel'=interrupted (no fallback)
-function audioStop(){var f=_curFin;_curFin=null;if(curAudio){try{curAudio.pause();curAudio.src='';}catch(e){}curAudio.onended=curAudio.onerror=null;curAudio=null;}if(f)f('cancel');}
+function audioStop(){tapSpeakRequest++;var f=_curFin;_curFin=null;if(curAudio){try{curAudio.pause();curAudio.src='';}catch(e){}curAudio.onended=curAudio.onerror=null;curAudio=null;}if(f)f('cancel');}
 // ===== iOS バックグラウンド再生のキープアライブ =====
 // クリップの合間も「無音を鳴らし続ける」ことでオーディオセッションを維持する。
 // これが無いと iOS は画面ロック時にページを停止し、setTimeout の間隔待ちが止まって
@@ -17008,7 +17019,7 @@ function _silentWav(sec){
 function kaStart(){try{if(!_ka){_ka=new Audio(_silentWav(0.5));_ka.loop=true;_ka.volume=0.001;_ka.preload='auto';}if(_ka.paused){const p=_ka.play();if(p&&p.catch)p.catch(()=>{});}}catch(e){}}
 function kaStop(){try{if(_ka)_ka.pause();}catch(e){}}
 // 実機切り分け用の診断（ビルド識別／indexロード状況／直近に実際に鳴った音源）
-const BUILD_ID='1201-2139'; // deploy-gh.ps1 が本番反映時に日時スタンプへ自動置換する
+const BUILD_ID='1201-2208'; // deploy-gh.ps1 が本番反映時に日時スタンプへ自動置換する
 let _lastSrc='—';
 function setDiag(){var e=document.getElementById('setDiag');if(!e)return;
   e.textContent='診断: ビルド '+BUILD_ID+' ／ AI音声index 仏'+audioSet.size+'・男'+audioSetM.size+'・日'+audioSetJa.size+' ／ 直近の音源: '+_lastSrc;}
@@ -17040,13 +17051,14 @@ const _isGoogle=u=>u&&u.indexOf('translate.google')>=0;
 let lastBtn=null;
 // fire-and-forget (used by tap-to-play); always French
 function speak(text,btn){
-  audioStop();if(synth)synth.cancel();
+  audioStop();const request=tapSpeakRequest;if(synth)synth.cancel();
   if(ttsMode==='auto'){webSpeak(text,'fr',btn);return;}
   setMedia(text,'');
   resolveUrl(text,'fr').then(url=>{
+    if(request!==tapSpeakRequest)return;
     if(!url){webSpeak(text,'fr',btn);return;}
-    playUrl(url,'fr',btn).then(ok=>{if(ok===true){_onlineFails=0;return;}if(ok!==false)return;
-      if(!_isGoogle(url)){playUrl(url,'fr',btn).then(ok2=>{if(ok2===true){_onlineFails=0;}else if(ok2===false){webSpeak(text,'fr',btn);}});} // ニューラル音声が一過性で失敗→もう一度だけ同じmp3を試し、それでも駄目なら機械音声
+    playUrl(url,'fr',btn).then(ok=>{if(request!==tapSpeakRequest)return;if(ok===true){_onlineFails=0;return;}if(ok!==false)return;
+      if(!_isGoogle(url)){playUrl(url,'fr',btn).then(ok2=>{if(request!==tapSpeakRequest)return;if(ok2===true){_onlineFails=0;}else if(ok2===false){webSpeak(text,'fr',btn);}});} // ニューラル音声が一過性で失敗→もう一度だけ同じmp3を試し、それでも駄目なら機械音声
       else{_onlineFails++;webSpeak(text,'fr',btn);}});
   });
 }
@@ -17062,6 +17074,7 @@ function webSpeak(text,lang,btn){
 }
 // awaitable (used by hands-free / continuous play / numbers)
 function speakLang(text,lang,isCurrent=()=>true){
+  const request=tapSpeakRequest,callerIsCurrent=isCurrent;isCurrent=()=>request===tapSpeakRequest&&callerIsCurrent();
   return new Promise(res=>{
     if(!isCurrent()){res();return;}
     _softSwitch();if(synth)synth.cancel();
@@ -17315,9 +17328,6 @@ function appendWordLinks(card,key){
   const links=wordLinksFor(key);if(!links)return;
   const details=document.createElement('details');details.className='wordlinks';details.open=true;
   const summary=document.createElement('summary');summary.textContent='派生語・コロケーション';details.appendChild(summary);
-  const toolbar=document.createElement('div');toolbar.className='wl-toolbar';
-  const toggle=document.createElement('button');toggle.type='button';toggle.className='wl-toggle';toggle.textContent='日本語を隠す';toolbar.appendChild(toggle);details.appendChild(toolbar);
-  const translations=[];let hidden=false;
   for(const [field,title] of [['family','派生語・同じ語族'],['collocations','よく一緒に使う表現']]){
     if(!links[field].length)continue;
     const group=document.createElement('section');group.className='wl-group';
@@ -17329,13 +17339,12 @@ function appendWordLinks(card,key){
       const fr=document.createElement('span');fr.className='wl-fr';fr.lang='fr';fr.textContent=entry.fr;top.appendChild(fr);
       if(entry.pos){const pos=document.createElement('span');pos.className='wl-pos';pos.textContent=entry.pos;top.appendChild(pos);}
       row.appendChild(top);
-      const jp=document.createElement('div');jp.className='wl-jp';jp.textContent=entry.jp;row.appendChild(jp);translations.push(jp);
-      if(entry.note){const note=document.createElement('div');note.className='wl-note';note.textContent=entry.note;row.appendChild(note);translations.push(note);}
+      const jp=document.createElement('div');jp.className='wl-jp';jp.textContent=entry.jp;row.appendChild(jp);
+      if(entry.note){const note=document.createElement('div');note.className='wl-note';note.textContent=entry.note;row.appendChild(note);}
       list.appendChild(row);
     }
     group.appendChild(list);details.appendChild(group);
   }
-  toggle.onclick=()=>{hidden=!hidden;translations.forEach(el=>{el.hidden=hidden;});toggle.textContent=hidden?'日本語を見る':'日本語を隠す';};
   card.insertBefore(details,card.querySelector('.cardfoot'));
 }
 
@@ -17464,10 +17473,33 @@ function chooseBookVocab(enabled){
   setMode(nextMode);buildTabs();buildFilter();saveNav();
   document.getElementById(enabled?'bookVocabOnly':'bookVocabAll').focus({preventScroll:true});
 }
-function openBookVocabExample(id){
-  const lesson=BOOK_DATA.lessons.find(l=>l.items.some(it=>it.id===id));if(!lesson)return;
-  bookLessonId=lesson.lesson;bookItemIndex=lesson.items.findIndex(it=>it.id===id);bookMethod='practice';
-  setMode('book');bookSavePosition();bookFocusContent('bookQuestion');
+let bookVocabClipState=null;
+function bookVocabClipReset(state,message){
+  state.button.setAttribute('aria-pressed','false');
+  state.label.textContent='例文 '+state.item.id+' · 原音声を再生';
+  state.status.textContent=message;
+}
+function bookVocabStopClip(owner){
+  const state=bookVocabClipState;if(!state||(owner&&state.owner!==owner))return;
+  bookVocabClipState=null;
+  bookVocabClipReset(state,'停止しました。');
+  // Only stop media still owned by this request, not a newer word/loop playback.
+  if(_curFin===state.finish)audioStop();
+}
+function playBookVocabClip(item,button,label,status,owner){
+  if(mode!=='learn')return;
+  if(bookVocabClipState?.button===button){bookVocabStopClip();return;}
+  bookVocabStopClip();hfStop();lpStop();
+  const state={item,button,label,status,owner,finish:null};bookVocabClipState=state;
+  button.setAttribute('aria-pressed','true');label.textContent='例文 '+item.id+' · 停止';
+  status.textContent='例文 '+item.id+' の原音声を再生中です。';
+  const playback=playUrl(item.audioUrl,'fr',button);state.finish=_curFin;
+  _lastSrc='書籍の原音声';setDiag();setMedia(item.fr,'口が覚えるフランス語 · 例文 '+item.id);
+  playback.then(result=>{
+    if(bookVocabClipState!==state)return;
+    bookVocabClipState=null;
+    bookVocabClipReset(state,result===true?'再生が終わりました。':result===false?'原音声を再生できませんでした。もう一度再生してください。':'停止しました。');
+  });
 }
 function appendBookVocabSource(card,key){
   const ids=BOOK_VOCAB.get(key);if(!ids)return;
@@ -17475,19 +17507,22 @@ function appendBookVocabSource(card,key){
   const summary=document.createElement('summary');summary.textContent='口が覚えるフランス語の例文（'+ids.length+'）';details.appendChild(summary);
   let built=false;
   details.addEventListener('toggle',()=>{
-    if(!details.open||built)return;built=true;
+    if(!details.open){bookVocabStopClip(details);return;}
+    if(built)return;built=true;
     const list=document.createElement('div');list.className='bookwordexamples';
+    const status=document.createElement('p');status.className='bookwordstatus';status.setAttribute('role','status');status.setAttribute('aria-live','polite');
     for(const id of ids){
       const lesson=BOOK_DATA.lessons.find(l=>l.items.some(it=>it.id===id)),item=lesson?.items.find(it=>it.id===id);if(!item)continue;
-      const b=document.createElement('button');b.type='button';b.className='bookwordexample';
-      const label=document.createElement('span');label.textContent='例文 '+id+' を開く';
+      const b=document.createElement('button');b.type='button';b.className='bookwordexample';b.setAttribute('aria-pressed','false');
+      const label=document.createElement('span');label.textContent='例文 '+id+' · 原音声を再生';
       const text=document.createElement('span');text.lang='fr';text.textContent=item.fr;
-      b.append(label,text);b.onclick=()=>openBookVocabExample(id);list.appendChild(b);
+      b.append(label,text);b.onclick=()=>playBookVocabClip(item,b,label,status,details);list.appendChild(b);
     }
-    details.appendChild(list);
+    details.append(list,status);
   });
   card.insertBefore(details,card.querySelector('.cardfoot'));
 }
+
 document.getElementById('bookVocabAll').onclick=()=>chooseBookVocab(false);
 document.getElementById('bookVocabOnly').onclick=()=>chooseBookVocab(true);
 document.getElementById('bookVocabularyOpen').onclick=()=>chooseBookVocab(true);
@@ -17959,6 +17994,49 @@ document.addEventListener('keydown',e=>{
   }
 });
 
+// Learning-card answer visibility. This never changes the study data or audio state.
+let learnJapaneseHidden=ls('fl_hide_learn_jp','false')===true;
+const learnJapaneseOverrides=new Map();
+const learnJapaneseToggle=document.getElementById('learnJapaneseToggle');
+function learnJapaneseIsHidden(key){
+  return learnJapaneseOverrides.has(key)?learnJapaneseOverrides.get(key):learnJapaneseHidden;
+}
+function updateLearnJapaneseControl(){
+  const bar=document.getElementById('learnJapaneseBar');
+  bar.hidden=isVerb()&&!searchQ;
+  learnJapaneseToggle.textContent=learnJapaneseHidden?'日本語を表示':'日本語を隠す';
+  learnJapaneseToggle.setAttribute('aria-pressed',String(learnJapaneseHidden));
+}
+function applyLearnJapaneseVisibility(card,key){
+  const hidden=learnJapaneseIsHidden(key);
+  card.classList.toggle('jp-concealed',hidden);
+  const toggle=card.querySelector('.jp-card-toggle');
+  if(toggle){
+    toggle.textContent=hidden?'日本語を見る':'日本語を隠す';
+    toggle.setAttribute('aria-expanded',String(!hidden));
+    const word=card.querySelector('.word')?.textContent||'このカード';
+    toggle.setAttribute('aria-label',word+'の'+toggle.textContent);
+  }
+}
+function appendLearnJapaneseToggle(card,key){
+  card.dataset.jpKey=key;
+  const toggle=document.createElement('button');toggle.type='button';toggle.className='jp-card-toggle';
+  toggle.onclick=()=>{
+    learnJapaneseOverrides.set(key,!learnJapaneseIsHidden(key));
+    for(const other of document.querySelectorAll('#learnView .card[data-jp-key]')){
+      if(other.dataset.jpKey===key)applyLearnJapaneseVisibility(other,key);
+    }
+  };
+  card.querySelector('.cardtop').appendChild(toggle);
+  applyLearnJapaneseVisibility(card,key);
+}
+learnJapaneseToggle.onclick=()=>{
+  learnJapaneseHidden=!learnJapaneseHidden;learnJapaneseOverrides.clear();
+  sv('fl_hide_learn_jp',learnJapaneseHidden);updateLearnJapaneseControl();
+  for(const card of document.querySelectorAll('#learnView .card[data-jp-key]'))applyLearnJapaneseVisibility(card,card.dataset.jpKey);
+};
+
+
 /* ---------- LEARN ---------- */
 const grid=document.getElementById('grid'), levelhead=document.getElementById('levelhead'), hintEl=document.getElementById('hint');
 // デッキ/タブ切替時にカード一覧をふわっと再表示（マーク時は呼ばない＝点滅防止）
@@ -17970,7 +18048,7 @@ if(hintCloseBtn)hintCloseBtn.addEventListener('click',()=>{sv('fl_hidehint',true
 if(hintToggle)hintToggle.addEventListener('change',()=>{sv('fl_hidehint',!hintToggle.checked);applyHints();});
 applyHints();
 function renderLearn(){
-  lpStop();
+  lpStop();updateLearnJapaneseControl();
   if(searchQ){document.title='検索: '+searchQ+' ｜ FranLearn — フランス語 単語・フレーズ・活用';learnplayEl.classList.add('hide');renderGlobalSearch();return;}
   if(typeof updateTitle==='function')updateTitle();
   if(isVerb()){learnplayEl.classList.add('hide');renderVerbs();return;}
@@ -18002,7 +18080,7 @@ function renderLearn(){
     pb.onclick=()=>{speak(it.w,pb);hit();};
     const ex=c.querySelector('.exfr');ex.onclick=()=>{speak(it.ex,ex.querySelector('.ico'));hit();};
     delfAppendVariants(c,it,hit);
-    appendWordLinks(c,k);appendBookVocabSource(c,k);
+    appendWordLinks(c,k);appendBookVocabSource(c,k);appendLearnJapaneseToggle(c,k);
     grid.appendChild(c);
   });
 }
@@ -18053,7 +18131,7 @@ async function lpPlay(){
     for(let rep=0;rep<itemRepeat;rep++){
       for(let si=0;si<steps.length;si++){
         if(token!==lpToken)return;
-        await speakLang(steps[si][0],steps[si][1]);
+        await speakLang(steps[si][0],steps[si][1],()=>token===lpToken);
         if(token!==lpToken)return;
         const last=(rep===itemRepeat-1&&si===steps.length-1);
         await playGap(last?gapMs():gapInnerMs()); // 無音再生で間隔を埋める（ロック中も進む）
@@ -18113,7 +18191,7 @@ function renderGlobalSearch(){
     c.querySelector('[data-j]').onclick=()=>jumpTo(r.cid,r.tk,it.w);
     c.querySelectorAll('[data-m]').forEach(b=>b.onclick=()=>{setMark(k,b.dataset.m);buildFilter();renderLearn();});
     delfAppendVariants(c,it);
-    appendWordLinks(c,k);appendBookVocabSource(c,k);
+    appendWordLinks(c,k);appendBookVocabSource(c,k);appendLearnJapaneseToggle(c,k);
     grid.appendChild(c);
   });
 }
