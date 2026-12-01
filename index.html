@@ -773,9 +773,30 @@
 .wl-audio-caption{font-size:11px;color:var(--muted);margin:5px 0 8px}
 
 
+.sync-dialog{box-sizing:border-box;width:min(560px,calc(100vw - 28px));max-height:calc(100dvh - 40px);overflow:auto;border:1px solid var(--line);border-radius:16px;padding:20px;background:var(--card);color:var(--ink);box-shadow:0 12px 48px #0005}
+.sync-dialog::backdrop{background:#0008}.sync-dialog:not([open]){display:none}.sync-heading{display:flex;align-items:center;justify-content:space-between;gap:12px}.sync-heading h2{margin:0;font-size:20px}.sync-dialog p{line-height:1.75}.sync-dialog button,.sync-update button{font:inherit;min-height:44px;padding:9px 13px;border:1px solid var(--line);border-radius:9px;background:var(--card);color:var(--ink);cursor:pointer}.sync-dialog button:disabled{opacity:.55;cursor:wait}.sync-dialog button:focus-visible,.sync-update button:focus-visible{outline:2px solid var(--bleu);outline-offset:2px}.sync-actions{display:flex;gap:9px;flex-wrap:wrap;margin:18px 0}.sync-actions #syncLogin,.sync-actions #syncStartLocal,.sync-actions #syncUseCloud{background:var(--bleu);color:#fff;border-color:var(--bleu)}.sync-muted{color:var(--muted);font-size:12px;overflow-wrap:anywhere}.sync-initial{padding:10px 14px;background:var(--bg);border:1px solid var(--line);border-radius:10px;font-size:13px}.sync-update{display:flex;align-items:center;gap:10px;justify-content:space-between;flex-wrap:wrap;padding:10px 14px;margin:12px 0;background:var(--card);border:1px solid var(--line);border-radius:10px;font-size:12px}.sync-update[hidden],.sync-dialog [hidden]{display:none!important}.sync-dialog.sync-fallback{position:fixed;inset:0;margin:auto;z-index:10000;height:max-content}.sync-dialog.sync-fallback[open]{outline:100vmax solid #0008}
+
 </style>
 </head>
 <body>
+<dialog id="syncDialog" class="sync-dialog" aria-labelledby="syncTitle" aria-describedby="syncMessage">
+  <div class="sync-heading"><h2 id="syncTitle">端末間の同期</h2><button type="button" id="syncClose" aria-label="同期の設定を閉じる">閉じる</button></div>
+  <p id="syncMessage" role="status" aria-live="polite">同期の接続先を準備しています。学習記録は引き続きこの端末に保存されます。</p>
+  <p id="syncAccount" class="sync-muted" hidden></p>
+  <p id="syncDetails" class="sync-muted" hidden></p>
+  <div id="syncSeedInfo" class="sync-initial" hidden><p>最初に、学習記録がそろっている端末で同期を始めてください。この端末の記録を保存先へ引き継ぎます。</p><p id="syncLocalSummary"></p></div>
+  <div id="syncJoinInfo" class="sync-initial" hidden><p>同じアカウントの同期記録が見つかりました。この端末の記録をバックアップしてから、同期記録に切り替えます。</p><p id="syncCloudSummary"></p><p class="sync-muted">初回の学習回数・時間を重複して足さないため、古い記録を自動では合算しません。</p></div>
+  <div class="sync-actions">
+    <button type="button" id="syncLogin" hidden>Googleでログイン</button>
+    <button type="button" id="syncStartLocal" hidden>この端末の記録で同期を始める</button>
+    <button type="button" id="syncUseCloud" hidden>バックアップして同期記録を使う</button>
+    <button type="button" id="syncNow" hidden>今すぐ同期</button>
+    <button type="button" id="syncBackup">記録をバックアップ</button>
+    <button type="button" id="syncLogout" hidden>ログアウト</button>
+  </div>
+  <p class="sync-muted">単語・書籍の学習記録とRFIのメモ・再生位置を共有します。声や表示設定、保存した音声は端末ごとに管理します。</p>
+</dialog>
+
 <script>/* テーマを描画前に適用してダーク時の白フラッシュ(FOUC)を防ぐ。本処理は末尾のapplyThemeが冪等に再適用 */(function(){try{var t=JSON.parse(localStorage.getItem('fl_theme')||'""')||((window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches)?'dark':'light');if(t==='dark'){document.body.classList.add('dark');document.documentElement.style.colorScheme='dark';}}catch(e){}})();</script>
 <header>
   <div class="brand">
@@ -786,6 +807,7 @@
   <div class="controls">
     <button id="setBtn" class="ctrlbtn" title="音声・速さ・間隔などの設定"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M19.43 12.98c.04-.32.07-.64.07-.98s-.03-.66-.07-.98l2.11-1.65c.19-.15.24-.42.12-.64l-2-3.46c-.12-.22-.39-.3-.61-.22l-2.49 1c-.52-.4-1.08-.73-1.69-.98l-.38-2.65A.49.49 0 0 0 14 1h-4c-.25 0-.46.18-.49.42l-.38 2.65c-.61.25-1.17.59-1.69.98l-2.49-1c-.23-.09-.49 0-.61.22l-2 3.46c-.13.22-.07.49.12.64l2.11 1.65c-.04.32-.07.65-.07.98s.03.66.07.98l-2.11 1.65c-.19.15-.24.42-.12.64l2 3.46c.12.22.39.3.61.22l2.49-1c.52.4 1.08.73 1.69.98l.38 2.65c.03.24.24.42.49.42h4c.25 0 .46-.18.49-.42l.38-2.65c.61-.25 1.17-.59 1.69-.98l2.49 1c.23.09.49 0 .61-.22l2-3.46c.12-.22.07-.49-.12-.64l-2.11-1.65zM12 15.5A3.5 3.5 0 1 1 12 8.5a3.5 3.5 0 0 1 0 7z"/></svg> 設定</button>
     <button id="statsBtn" class="ctrlbtn" title="学習の記録・統計を見る"><svg viewBox="0 0 24 24" fill="currentColor"><rect x="3.5" y="10" width="4" height="9.5" rx="1.2"/><rect x="10" y="4.5" width="4" height="15" rx="1.2"/><rect x="16.5" y="13" width="4" height="6.5" rx="1.2"/></svg> 記録</button>
+    <button id="syncBtn" class="ctrlbtn" type="button" title="端末間の同期" aria-haspopup="dialog" aria-controls="syncDialog"><svg aria-hidden="true" viewBox="0 0 24 24" fill="currentColor"><path d="M17.7 6.3A8 8 0 0 0 4 12H2a10 10 0 0 1 17.1-7.1L22 2v8h-8l3.7-3.7zM6.3 17.7A8 8 0 0 0 20 12h2a10 10 0 0 1-17.1 7.1L2 22v-8h8l-3.7 3.7z"/></svg> 同期</button>
     <button id="tocBtn" class="ctrlbtn" title="全デッキの目次から探す"><svg viewBox="0 0 24 24" fill="currentColor"><circle cx="4.5" cy="6.3" r="1.5"/><circle cx="4.5" cy="12" r="1.5"/><circle cx="4.5" cy="17.7" r="1.5"/><rect x="8" y="5.4" width="12" height="1.9" rx=".95"/><rect x="8" y="11.05" width="12" height="1.9" rx=".95"/><rect x="8" y="16.7" width="12" height="1.9" rx=".95"/></svg> 目次</button>
     <button id="sfxBtn" class="ctrlbtn icon" title="効果音 オン/オフ"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3c0-1.77-1.02-3.29-2.5-4.03v8.05c1.48-.73 2.5-2.25 2.5-4.02zM14 3.23v2.06c2.89.86 5 3.54 5 6.71s-2.11 5.85-5 6.71v2.06c4.01-.91 7-4.49 7-8.77s-2.99-7.86-7-8.77z"/></svg></button>
     <button id="themeBtn" class="ctrlbtn icon" title="ダーク/ライト切替"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12.5 3a8 8 0 1 0 8.46 11.46A6.5 6.5 0 0 1 12.5 3z"/></svg></button>
@@ -857,6 +879,7 @@
 <div class="barrow" id="rangebar" title="表示と品詞で絞り込んだ結果の表示順から区間を選択。学習優先順位とは別です"></div>
 
 <main>
+  <div class="sync-update" id="syncUpdateNotice" hidden><span>他の端末の学習記録を受信しました。</span><button type="button" id="syncRefreshView">表示を更新</button></div>
   <section id="learnView">
     <div class="searchrow"><div class="searchwrap"><span class="searchicon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20.5 20.5-4-4" stroke-linecap="round"/></svg></span><input id="searchBox" type="search" placeholder="単語・意味・IPAで検索（全デッキ横断）" aria-label="単語・意味・IPAで検索（全デッキ横断）" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="search"><button type="button" id="searchClear" class="searchclear" aria-label="検索をクリア" hidden>✕</button></div></div>
     <div class="hintbox" id="hintbox"><div class="hint" id="hint"></div><button type="button" class="hintclose" id="hintClose" aria-label="ヒントを閉じる" title="今後この操作ヒントを表示しない（設定の「表示」で再表示できます）">✕</button></div>
@@ -17048,7 +17071,7 @@ function _silentWav(sec){
 function kaStart(){try{if(!_ka){_ka=new Audio(_silentWav(0.5));_ka.loop=true;_ka.volume=0.001;_ka.preload='auto';}if(_ka.paused){const p=_ka.play();if(p&&p.catch)p.catch(()=>{});}}catch(e){}}
 function kaStop(){try{if(_ka)_ka.pause();}catch(e){}}
 // 実機切り分け用の診断（ビルド識別／indexロード状況／直近に実際に鳴った音源）
-const BUILD_ID='1201-2229'; // deploy-gh.ps1 が本番反映時に日時スタンプへ自動置換する
+const BUILD_ID='1201-2322'; // deploy-gh.ps1 が本番反映時に日時スタンプへ自動置換する
 let _lastSrc='—';
 function setDiag(){var e=document.getElementById('setDiag');if(!e)return;
   e.textContent='診断: ビルド '+BUILD_ID+' ／ AI音声index 仏'+audioSet.size+'・男'+audioSetM.size+'・日'+audioSetJa.size+' ／ 直近の音源: '+_lastSrc;}
@@ -17253,7 +17276,7 @@ function wireAccentBar(scope,inp){
 
 /* ---------- storage: counts / errors / known / time ---------- */
 function ls(k,d){try{return JSON.parse(localStorage.getItem(k)||d);}catch(e){return JSON.parse(d);}}
-function sv(k,v){try{localStorage.setItem(k,JSON.stringify(v));}catch(e){}}
+function sv(k,v){try{localStorage.setItem(k,JSON.stringify(v));}catch(e){}if(window.FranSyncApp)window.FranSyncApp.changed(k,v);}
 let counts=delfLoadProgress('fl_counts','counts'), errors=delfLoadProgress('fl_errors','errors'), known=delfLoadProgress('fl_known','known'), marks=delfLoadProgress('fl_marks','marks');
 const MARKS={done:{label:I_CHECK+' 完璧',short:I_CHECK},review:{label:I_LOOP+' 復習',short:I_LOOP},fav:{label:I_STAR+' 保存',short:I_STAR}};
 // migrate old single hidden flag -> 完璧
@@ -17322,7 +17345,7 @@ function streak(){
   while((timeData[dkey(dt)]||0)>=60){s++;dt.setDate(dt.getDate()-1);}
   return s;
 }
-function showTime(){
+function showTime(silent=false){
   const td=timeData[today()]||0;const st=streak();
   const goal=Math.max(1,Number(ls('fl_dgoal','10'))||10);
   const mins=fmtMin(td),pct=Math.min(100,Math.round(td/60/goal*100)),done=pct>=100;
@@ -17334,7 +17357,7 @@ function showTime(){
   timerEl.innerHTML='<div class="ringbox" id="dgoalRing" title="今日の目標（タップで変更）">'+ring+'</div>'
     +'<div class="timertxt"><div class="trow">'+I_CLOCK+'今日 <b>'+mins+'</b>分'+(st?'<span class="streak" title="連続学習日数">'+I_FLAME+st+'日</span>':'')+'</div><div class="trow sub">累計 '+fmtMin(totalSec())+'分</div></div>';
   const rb=document.getElementById('dgoalRing');if(rb)rb.onclick=()=>{const v=prompt('今日の学習目標（分）',goal);const n=Number(v);if(n>0){sv('fl_dgoal',n);showTime();}};
-  if(done&&ls('fl_dgoaldone','""')!==today()){sv('fl_dgoaldone',today());celebrate();toast('🎯 今日の目標達成！おめでとう！');}
+  if(done&&ls('fl_dgoaldone','""')!==today()){sv('fl_dgoaldone',today());if(!silent){celebrate();toast('🎯 今日の目標達成！おめでとう！');}}
 }
 let tickAcc=0;
 setInterval(()=>{
@@ -17752,6 +17775,7 @@ function buildStats(){
   // v2でSRS(復習予定)も含める。v1文字列バックアップも読み込み互換。
   const exportPayload=()=>JSON.stringify({v:2,counts:counts,errors:errors,known:known,marks:marks,srs:srs,time:timeData,goal:ls('fl_goal','150'),bookProgress:bookProgress});
   const importProgress=(v)=>{
+    if(window.FranCloud?.isBound()){alert('端末間同期を利用中は、ファイルで学習記録を上書きできません。バックアップの保存は利用できます。');return false;}
     try{const d2=JSON.parse(v);
       if(d2.counts){counts=delfNormalizeProgress(d2.counts,'counts');sv('fl_counts',counts);}
       if(d2.errors){errors=delfNormalizeProgress(d2.errors,'errors');sv('fl_errors',errors);}
@@ -17761,6 +17785,7 @@ function buildStats(){
       if(d2.time){timeData=d2.time;sv('fl_time',timeData);}
       if(d2.goal)sv('fl_goal',d2.goal);
       if(d2.bookProgress){bookProgress=bookCleanProgress(d2.bookProgress);sv('fl_book_progress',bookProgress);}
+      if(d2.v===3&&window.FranSyncApp){const scopes={};for(const kind of ['rfiNote','rfiPosition','rfiCatalog'])if(Object.prototype.hasOwnProperty.call(d2,kind))scopes[kind]=d2[kind];window.FranSyncApp.apply(scopes);if(Number.isFinite(d2.dailyGoal)&&d2.dailyGoal>0)sv('fl_dgoal',d2.dailyGoal);}
       alert('読み込みました！');buildStats();showTime();renderAll();return true;
     }catch(e2){alert('読み込めませんでした。ファイル／文字列をご確認ください。');return false;}
   };
@@ -18056,7 +18081,7 @@ function renderLearn(){
     ['done','review','fav'].forEach(m=>{foot+='<button class="markbtn'+(mk===m?' on':'')+'" data-m="'+m+'">'+MARKS[m].label+'</button>';});
     foot+='</div>';
     c.innerHTML=
-      '<div class="cardtop"><span class="num">'+(cat==='delf'?vocabRankLabel(k):'#'+o.n)+'</span>'+(cat==='delf'?'<span class="listpos" title="絞り込んだ結果の表示順">表示 '+o.n+'</span>':'')+(multiSel.length>1&&it._tk?'<span class="srctag">'+(it._ft||it._tk)+'</span>':'')+'<span class="cnt" data-c>'+I_EYE+cOf(k)+'</span>'+(eOf(k)?'<span class="cnt err">'+I_LOOP+eOf(k)+'</span>':'')+(mk?'<span class="cnt">'+MARKS[mk].short+'</span>':'')+'</div>'+
+      '<div class="cardtop"><span class="num">'+(cat==='delf'?vocabRankLabel(k):'#'+o.n)+'</span>'+(cat==='delf'?'<span class="listpos" title="絞り込んだ結果の表示順">表示 '+o.n+'</span>':'')+(multiSel.length>1&&it._tk?'<span class="srctag">'+(it._ft||it._tk)+'</span>':'')+'<span class="cnt" data-c>'+I_EYE+cOf(k)+'</span>'+(eOf(k)?'<span class="cnt err">'+I_LOOP+eOf(k)+'</span>':'')+'<span class="cnt" data-sync-mark'+(mk?'':' hidden')+'>'+(mk?MARKS[mk].short:'')+'</span>'+'</div>'+
       '<div class="wordrow"><span class="word" lang="fr">'+it.w+'</span>'+(it.ipa?'<span class="ipa">'+it.ipa+'</span>':'')+'<span class="pos" data-pos="'+posCat(it.pos)+'">'+it.pos+'</span><button class="play" title="再生" aria-label="発音を再生">'+SPK+'</button></div>'+
       '<div class="jp">'+it.jp+'</div>'+
       '<div class="ex"><div class="exfr" lang="fr"><span class="ico">'+SPKSM+'</span><span>'+it.ex+'</span></div><div class="exjp">'+it.exjp+'</div></div>'+
@@ -18960,7 +18985,7 @@ const RFI_SCRIPTS=[{"id":"fdf1cd18-ea7e-11f1-8c32-b718c871f2e6","date":"2026-11-
 const rfiEl=id=>document.getElementById(id);
 const rfiAudio=rfiEl('rfiAudio');
 function rfiRead(key,fallback){try{const v=JSON.parse(localStorage.getItem(key));return v===null?fallback:v;}catch(e){return fallback;}}
-function rfiWrite(key,value){try{localStorage.setItem(key,JSON.stringify(value));return true;}catch(e){return false;}}
+function rfiWrite(key,value){try{localStorage.setItem(key,JSON.stringify(value));if(window.FranSyncApp)window.FranSyncApp.changed(key,value);return true;}catch(e){return false;}}
 function rfiSafeURL(value,type){
   try{const u=new URL(value);if(u.protocol!=='https:'||u.username||u.password||(u.port&&u.port!=='443'))return '';
     if(type==='audio'||type==='audio-response'){const hosts=['audio.audiomeans.fr','aod-rfi.akamaized.net'];if(type==='audio-response')hosts.push('files.audiomeans.fr');if(!hosts.includes(u.hostname))return '';}
@@ -19179,6 +19204,7 @@ async function rfiRefresh(){
   finally{clearTimeout(timeout);rfiRefreshControl=null;rfiRenderList();rfiRenderSelection(false);}
 }
 function rfiSaveNotes(){
+  if(window.FranSyncApp?.deferNoteSave())return;
   const id=rfiEl('rfiNotes').dataset.id,it=rfiItems().find(x=>x.id===id);if(!it)return;
   const text=rfiEl('rfiNotes').value.slice(0,12000),saved=rfiWrite('fl_rfi_note_'+id,text);
   if(text.trim())rfiNoteEpisodes.set(id,it);else rfiNoteEpisodes.delete(id);
@@ -19223,6 +19249,962 @@ function rfiInitialize(){
 /* ---------- end RFI ---------- */
 
 /*===RFI_TRAINING_END===*/
+/* Local learning state bridge. Network/authentication is owned by FranCloud. */
+window.FranSyncApp=(function(){
+  const fields={counts:'fl_counts',errors:'fl_errors',time:'fl_time',known:'fl_known',marks:'fl_marks',srs:'fl_srs',bookProgress:'fl_book_progress',rfiPosition:'fl_rfi_positions'};
+  const deny=new Set(['__proto__','prototype','constructor']);
+  let muted=false,pendingNote=null;
+  const clone=v=>JSON.parse(JSON.stringify(v));
+  const own=(o,k)=>Object.prototype.hasOwnProperty.call(o,k);
+  function map(value){
+    if(!value||typeof value!=='object'||Array.isArray(value))throw Error('学習記録の形式が正しくありません。');
+    const result={};for(const [key,item] of Object.entries(value)){
+      if(!key||key.length>1200||deny.has(key))throw Error('学習記録のキーが正しくありません。');
+      Object.defineProperty(result,key,{value:clone(item),enumerable:true,writable:true,configurable:true});
+    }return result;
+  }
+  function noteMap(){
+    const result={};for(let i=0;i<localStorage.length;i++){
+      const key=localStorage.key(i);if(!key||!key.startsWith('fl_rfi_note_')||key==='fl_rfi_note_catalog')continue;
+      const id=key.slice(12),value=rfiRead(key,'');
+      if(id&&!deny.has(id)&&typeof value==='string')Object.defineProperty(result,id,{value:value.slice(0,12000),enumerable:true,writable:true,configurable:true});
+    }return result;
+  }
+  function snapshot(){return {
+    counts:map(counts),errors:map(errors),time:map(timeData),known:map(known),marks:map(marks),srs:map(srs),bookProgress:map(bookProgress),
+    rfiNote:noteMap(),rfiPosition:map(rfiPositions),rfiCatalog:Object.fromEntries([...rfiNoteEpisodes].map(([id,it])=>[id,clone(it)]))
+  };}
+  function changed(storageKey,value){
+    if(muted)return;
+    if(!Object.values(fields).includes(storageKey)&&storageKey!=='fl_rfi_note_catalog'&&!storageKey.startsWith('fl_rfi_note_'))return;
+    window.dispatchEvent(new CustomEvent('franlearn-progress-change',{detail:{storageKey,value:clone(value)}}));
+  }
+  function validScope(kind,input){
+    const value=map(input);
+    for(const [key,item] of Object.entries(value)){
+      if(['counts','errors','time'].includes(kind)){
+        if(!Number.isSafeInteger(item)||item<0)throw Error('学習回数・時間の値が正しくありません。');
+      }else if(kind==='known'){
+        if(![true,false,1,0].includes(item))throw Error('テスト記録の値が正しくありません。');value[key]=item?1:0;
+      }else if(kind==='marks'){
+        if(!['done','review','fav'].includes(item))throw Error('単語の学習状態が正しくありません。');
+      }else if(kind==='bookProgress'){
+        if(!['done','review'].includes(item)||!bookAll.some(x=>x.item.id===key))throw Error('書籍の学習状態が正しくありません。');
+      }else if(kind==='srs'){
+        if(!item||typeof item!=='object'||Array.isArray(item))throw Error('復習予定の形式が正しくありません。');
+        if(Object.keys(item).some(k=>!['ef','iv','reps','d','s'].includes(k))||Object.values(item).some(v=>typeof v!=='number'||!Number.isFinite(v)))throw Error('復習予定の値が正しくありません。');
+      }else if(kind==='rfiNote'){
+        if(typeof item!=='string'||item.length>12000)throw Error('RFIメモの形式が正しくありません。');
+      }else if(kind==='rfiPosition'){
+        if(typeof item!=='number'||!Number.isFinite(item)||item<0||item>14400)throw Error('RFI再生位置の値が正しくありません。');
+      }else if(kind==='rfiCatalog'){
+        const cleaned=rfiCleanEpisode(item);if(!cleaned||cleaned.id!==key)throw Error('RFI放送情報の形式が正しくありません。');value[key]=cleaned;
+      }
+    }return value;
+  }
+  function sameFlatMap(left,right){const keys=Object.keys(left);return keys.length===Object.keys(right).length&&keys.every(key=>own(right,key)&&left[key]===right[key]);}
+  function refreshBadges(refresh){
+    if(refresh.cards)for(const card of document.querySelectorAll('#learnView .card[data-jp-key]')){
+      const key=card.dataset.jpKey,mark=markOf(key);
+      for(const type of ['done','review','fav'])card.classList.toggle('marked-'+type,mark===type);
+      card.classList.toggle('ismarked',mark==='done');
+      card.querySelectorAll('[data-m]').forEach(button=>button.classList.toggle('on',button.dataset.m===mark));
+      const count=card.querySelector('[data-c]');if(count)count.innerHTML=I_EYE+cOf(key);
+      const badge=card.querySelector('[data-sync-mark]');if(badge){badge.innerHTML=mark?MARKS[mark].short:'';badge.hidden=!mark;}
+      const error=card.querySelector('.cnt.err');if(error){error.innerHTML=I_LOOP+eOf(key);error.hidden=!eOf(key);}
+    }
+    if(refresh.time)showTime(true);
+    if(refresh.book){
+      bookUpdateProgress();const mark=bookProgress[bookCurrentItem().id]||'';
+      bookEl('bookItemMark').textContent=mark==='done'?'覚えた':mark==='review'?'復習中':'';
+      bookEl('bookReview').setAttribute('aria-pressed',String(mark==='review'));
+      bookEl('bookDone').setAttribute('aria-pressed',String(mark==='done'));
+    }
+    if(!statsPanel.classList.contains('hide'))buildStats();
+  }
+  function apply(input){
+    if(!input||typeof input!=='object'||Array.isArray(input))throw Error('同期記録の形式が正しくありません。');
+    const prepared={},writes=[];
+    for(const kind of [...Object.keys(fields),'rfiNote','rfiCatalog'])if(own(input,kind))prepared[kind]=validScope(kind,input[kind]);
+    const refresh={cards:[['counts',counts],['errors',errors],['marks',marks]].some(([kind,current])=>own(prepared,kind)&&!sameFlatMap(prepared[kind],current)),time:own(prepared,'time')&&!sameFlatMap(prepared.time,timeData),book:own(prepared,'bookProgress')&&!sameFlatMap(prepared.bookProgress,bookProgress)};
+    for(const [kind,key] of Object.entries(fields))if(own(prepared,kind))writes.push([key,JSON.stringify(prepared[kind])]);
+    if(own(prepared,'rfiNote')){
+      for(const id of new Set([...Object.keys(noteMap()),...Object.keys(prepared.rfiNote)]))writes.push(['fl_rfi_note_'+id,own(prepared.rfiNote,id)?JSON.stringify(prepared.rfiNote[id]):null]);
+    }
+    if(own(prepared,'rfiCatalog'))writes.push(['fl_rfi_note_catalog',JSON.stringify(Object.values(prepared.rfiCatalog))]);
+    const old=writes.map(([key])=>[key,localStorage.getItem(key)]),field=rfiEl('rfiNotes');
+    const draft=field?.dataset.id?{id:field.dataset.id,value:field.value}:null;
+    // The adapter must flush and await capture before applying remote records.
+    // Refuse to overwrite an unsaved composition/programmatic edit if it forgot.
+    if(own(prepared,'rfiNote')&&draft&&document.activeElement===field&&draft.value!==rfiRead('fl_rfi_note_'+draft.id,'')&&!(pendingNote?.id===draft.id&&pendingNote.previous===draft.value))throw Error('編集中のRFIメモを保存してから、もう一度同期してください。');
+    muted=true;
+    try{
+      try{for(const [key,value] of writes){if(value===null)localStorage.removeItem(key);else localStorage.setItem(key,value);}}
+      catch(error){for(const [key,value] of old)try{if(value===null)localStorage.removeItem(key);else localStorage.setItem(key,value);}catch(_){}throw Error('同期記録を端末に保存できませんでした。端末の空き容量を確認してください。');}
+      if(own(prepared,'counts'))counts=prepared.counts;if(own(prepared,'errors'))errors=prepared.errors;
+      if(own(prepared,'time'))timeData=prepared.time;if(own(prepared,'known'))known=prepared.known;
+      if(own(prepared,'marks'))marks=prepared.marks;if(own(prepared,'srs'))srs=prepared.srs;
+      if(own(prepared,'bookProgress'))bookProgress=prepared.bookProgress;
+      if(own(prepared,'rfiPosition'))rfiPositions=prepared.rfiPosition;
+      if(own(prepared,'rfiCatalog')){rfiNoteEpisodes.clear();for(const [id,it] of Object.entries(prepared.rfiCatalog))rfiNoteEpisodes.set(id,it);}
+      if(own(prepared,'rfiNote')&&draft){
+        const next=prepared.rfiNote[draft.id]||'';
+        if(document.activeElement===field&&draft.value!==next)pendingNote={id:draft.id,previous:draft.value,next};
+        else{field.value=next;pendingNote=null;}
+        rfiEl('rfiNotesStatus').textContent='同期したメモを端末に保存しました。';
+      }
+      refreshBadges(refresh);
+      if(mode==='rfi'&&rfiInitialized)rfiRenderList();
+    }finally{muted=false;}
+    window.dispatchEvent(new CustomEvent('franlearn-progress-applied',{detail:{scopes:Object.keys(prepared)}}));
+    return snapshot();
+  }
+  function deferNoteSave(){
+    if(!pendingNote)return false;const field=rfiEl('rfiNotes'),pending=pendingNote;
+    if(field.dataset.id!==pending.id){pendingNote=null;return false;}
+    pendingNote=null;
+    if(field.value===pending.previous){field.value=pending.next;return true;}
+    return false;
+  }
+  function flush(){
+    sv('fl_time',timeData);tickAcc=0;
+    const note=rfiEl('rfiNotes');
+    if(rfiInitialized&&document.activeElement===note&&(pendingNote||note.value.slice(0,12000)!==rfiRead('fl_rfi_note_'+note.dataset.id,'')))rfiSaveNotes();
+    return snapshot();
+  }
+  function backup(){
+    const payload={v:3,createdAt:new Date().toISOString(),...snapshot(),goal:ls('fl_goal','150'),dailyGoal:ls('fl_dgoal','10')};
+    const blob=new Blob([JSON.stringify(payload,null,2)],{type:'application/json'}),url=URL.createObjectURL(blob);
+    const a=document.createElement('a');a.href=url;a.download='franlearn-progress-'+new Date().toISOString().replace(/[:.]/g,'-')+'.json';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
+    return payload;
+  }
+  return Object.freeze({snapshot,apply,changed,flush,backup,deferNoteSave});
+})();
+
+(function(){
+  const $=id=>document.getElementById(id),dialog=$('syncDialog'),openButton=$('syncBtn');
+  let state={phase:'unconfigured',message:'同期の接続先を準備しています。学習記録は引き続きこの端末に保存されます。'},busy=false,returnFocus=null;
+  const messages={unconfigured:'同期の初期設定がまだ完了していません。学習記録はこの端末に保存されます。',signedout:'同じGoogleアカウントでログインして、端末間で学習記録を共有できます。',loading:'同期の接続を確認しています。',seed:'このアカウントの同期を初めて設定します。',join:'同じアカウントの同期記録が見つかりました。',syncing:'学習記録を同期しています。',synced:'学習記録を同期しました。',offline:'オフラインです。学習記録を端末に保存し、接続が戻ったら同期します。',error:'同期できませんでした。端末の学習記録は保持されています。',accountMismatch:'以前の同期に使ったGoogleアカウントでログインしてください。'};
+  function summary(value){
+    if(typeof value==='string')return value;
+    if(!value||typeof value!=='object')return '';
+    const parts=[];for(const [key,label] of [['done','完璧'],['review','復習'],['bookDone','書籍の完了'],['notes','RFIメモ']])if(Number.isFinite(value[key]))parts.push(label+' '+value[key]+'件');
+    if(Number.isFinite(value.seconds))parts.push('学習時間 '+Math.floor(value.seconds/60)+'分');return parts.join(' / ');
+  }
+  function render(){
+    const phase=state.phase||'error',email=typeof state.email==='string'?state.email:'';
+    $('syncMessage').textContent=state.message||messages[phase]||messages.error;
+    $('syncAccount').textContent=email;$('syncAccount').hidden=!email;
+    const details=[];if(Number.isFinite(state.pending)&&state.pending>0)details.push('未送信 '+state.pending+'件');
+    if(state.lastSync){const date=new Date(state.lastSync);if(Number.isFinite(date.getTime()))details.push('最終同期 '+date.toLocaleString('ja-JP'));}
+    $('syncDetails').textContent=details.join(' / ');$('syncDetails').hidden=!details.length;
+    $('syncSeedInfo').hidden=phase!=='seed';$('syncJoinInfo').hidden=phase!=='join';
+    $('syncLocalSummary').textContent=summary(state.localSummary);$('syncCloudSummary').textContent=summary(state.cloudSummary);
+    $('syncLogin').hidden=!(phase==='signedout'||(phase==='error'&&!email));
+    $('syncStartLocal').hidden=phase!=='seed';$('syncUseCloud').hidden=phase!=='join';
+    $('syncNow').hidden=!email||!['synced','offline','error'].includes(phase);
+    $('syncLogout').hidden=!email||phase==='loading';
+    for(const button of dialog.querySelectorAll('.sync-actions button'))button.disabled=busy||phase==='loading'||phase==='syncing';
+    openButton.title='端末間の同期：'+(state.message||messages[phase]||messages.error);
+    openButton.dataset.syncPhase=phase;
+  }
+  function open(){returnFocus=document.activeElement;if(typeof dialog.showModal==='function')dialog.showModal();else{dialog.classList.add('sync-fallback');dialog.setAttribute('open','');}render();$('syncClose').focus();}
+  function close(){if(typeof dialog.close==='function')dialog.close();else dialog.removeAttribute('open');if(returnFocus&&returnFocus.isConnected)returnFocus.focus();}
+  async function act(method){
+    if(busy)return;const fn=window.FranCloud?.[method]||(method==='backup'?window.FranSyncApp?.backup:null);
+    if(typeof fn!=='function'){state={...state,phase:'unconfigured',message:messages.unconfigured};render();return;}
+    busy=true;render();
+    try{await fn.call(window.FranCloud);}catch(error){state={...state,phase:'error',message:typeof error?.message==='string'?error.message:messages.error};}
+    finally{busy=false;render();}
+  }
+  openButton.onclick=open;$('syncClose').onclick=close;
+  dialog.addEventListener('cancel',event=>{event.preventDefault();close();});
+  dialog.addEventListener('keydown',event=>{
+    event.stopPropagation();
+    if(event.key==='Escape'){event.preventDefault();event.stopPropagation();close();return;}
+    if(event.key!=='Tab')return;
+    const nodes=[...dialog.querySelectorAll('button:not([disabled]),a[href],input,select,textarea')].filter(el=>!el.hidden&&el.getAttribute('tabindex')!=='-1');
+    const first=nodes[0],last=nodes[nodes.length-1];if(!first)return;
+    if(event.shiftKey&&document.activeElement===first){event.preventDefault();last.focus();}else if(!event.shiftKey&&document.activeElement===last){event.preventDefault();first.focus();}
+  });
+  for(const [id,method] of [['syncLogin','login'],['syncStartLocal','startLocal'],['syncUseCloud','useCloud'],['syncNow','syncNow'],['syncBackup','backup'],['syncLogout','logout']])$(id).onclick=()=>act(method);
+  window.addEventListener('franlearn-sync-status',event=>{if(event.detail&&typeof event.detail==='object'){state={...state,...event.detail};render();}});
+  window.addEventListener('franlearn-progress-applied',event=>{if(event.detail?.scopes?.some(scope=>['counts','errors','marks','known','srs','bookProgress'].includes(scope)))$('syncUpdateNotice').hidden=false;});
+  $('syncRefreshView').onclick=()=>{
+    if(mode==='learn'){buildFilter();renderLearn();}
+    else if(mode==='book'){bookUpdateProgress();bookRenderBrowse();}
+    else if(mode==='rfi'&&rfiInitialized)rfiRenderList();
+    $('syncUpdateNotice').hidden=true;
+  };
+  render();
+})();
+
+
+/* FranLearn cross-device sync */
+window.FRANLEARN_FIREBASE_CONFIG={"apiKey":"AIzaSyASNG8lppj9Gg5EsgP55NcSB1jm08QdpTk","authDomain":"franlearn-26fd9.firebaseapp.com","projectId":"franlearn-26fd9","storageBucket":"franlearn-26fd9.firebasestorage.app","messagingSenderId":"249550888667","appId":"1:249550888667:web:9adec71d3c5a617bce36fe"};
+/* Pure convergence rules for FranLearn progress. No network or storage access. */
+(function (root) {
+  'use strict';
+  const VERSION=1;
+  const COUNTERS=Object.freeze(['counts','errors','time']);
+  const REGISTERS=Object.freeze(['known','marks','srs','bookProgress','rfiNote','rfiPosition','rfiCatalog']);
+  const KINDS=Object.freeze([...COUNTERS,...REGISTERS]);
+  const LIMITS=Object.freeze({keyBytes:900,actors:1024,counter:1e12,recordBytes:500000,noteChars:12000,catalogBytes:16384,clock:Number.MAX_SAFE_INTEGER-1});
+  const forbidden=new Set(['__proto__','prototype','constructor']);
+  const encoder=new TextEncoder();
+  const own=(object,key)=>Object.prototype.hasOwnProperty.call(object,key);
+  function fail(message){throw new TypeError('FranSync: '+message);}
+  function plain(object,label){
+    if(!object||typeof object!=='object'||Array.isArray(object)||Object.prototype.toString.call(object)!=='[object Object]')fail(label+' must be a plain object');
+    const proto=Object.getPrototypeOf(object);
+    if(proto!==null&&Object.getPrototypeOf(proto)!==null)fail(label+' has an invalid prototype');
+    if(Object.getOwnPropertySymbols(object).length)fail(label+' contains symbol keys');
+    for(const [key,descriptor] of Object.entries(Object.getOwnPropertyDescriptors(object))){
+      if(forbidden.has(key)||!own(descriptor,'value')||!descriptor.enumerable)fail(label+' contains an unsafe property');
+    }
+    return object;
+  }
+  function exact(object,fields,label){
+    plain(object,label);
+    const expected=new Set(fields);
+    if(Object.keys(object).length!==fields.length||Object.keys(object).some(key=>!expected.has(key)))fail(label+' has unexpected or missing fields');
+  }
+  function integer(value,min,max,label){if(!Number.isSafeInteger(value)||value<min||value>max)fail(label+' is outside its integer range');return value;}
+  function finite(value,min,max,label){if(typeof value!=='number'||!Number.isFinite(value)||value<min||value>max)fail(label+' is outside its numeric range');return value;}
+  function kindName(kind){if(!KINDS.includes(kind))fail('unknown kind');return kind;}
+  function keyName(key){
+    if(typeof key!=='string'||!key||forbidden.has(key)||/[\u0000-\u001f\u007f]/u.test(key)||/[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/u.test(key)||encoder.encode(key).length>LIMITS.keyBytes)fail('invalid record key');
+    return key;
+  }
+  function actorName(actor){if(typeof actor!=='string'||! /^[A-Za-z0-9_-]{1,96}$/.test(actor)||forbidden.has(actor))fail('invalid actor');return actor;}
+  function stampValue(stamp){
+    exact(stamp,['clock','actor'],'stamp');
+    return {clock:integer(stamp.clock,0,LIMITS.clock,'clock'),actor:actorName(stamp.actor)};
+  }
+  function compareStamp(a,b){return a.clock===b.clock?(a.actor===b.actor?0:a.actor<b.actor?-1:1):a.clock<b.clock?-1:1;}
+  function nextStamp(previous,observed,actor,now=Date.now()){
+    actorName(actor);integer(now,0,LIMITS.clock,'wall clock');
+    const prev=previous==null?-1:stampValue(previous).clock;
+    const seen=observed==null?-1:stampValue(observed).clock;
+    const clock=Math.max(now,prev+1,seen+1);
+    integer(clock,0,LIMITS.clock,'next clock');return {clock,actor};
+  }
+  function jsonValue(value,depth=0){
+    if(depth>4)fail('catalog nesting is too deep');
+    if(value===null||typeof value==='boolean')return value;
+    if(typeof value==='number')return finite(value,-Number.MAX_SAFE_INTEGER,Number.MAX_SAFE_INTEGER,'catalog number');
+    if(typeof value==='string'){if(value.length>12000)fail('catalog string is too long');return value;}
+    if(Array.isArray(value)){
+      if(value.length>64)fail('catalog array is too large');
+      if(Object.getOwnPropertySymbols(value).length)fail('catalog array contains symbol keys');
+      for(const [key,descriptor] of Object.entries(Object.getOwnPropertyDescriptors(value))){
+        if((key!=='length'&&!/^(0|[1-9][0-9]*)$/.test(key))||!own(descriptor,'value'))fail('catalog array contains an unsafe property');
+      }
+      return Array.from(value,item=>jsonValue(item,depth+1));
+    }
+    plain(value,'catalog object');const keys=Object.keys(value).sort();if(keys.length>64)fail('catalog object is too large');
+    const out=Object.create(null);for(const key of keys){if(key.length>128)fail('catalog key is too long');out[key]=jsonValue(value[key],depth+1);}return out;
+  }
+  function normalizeValue(kind,value){
+    kindName(kind);
+    if(COUNTERS.includes(kind))return integer(value,0,LIMITS.counter,'counter value');
+    if(value===null)return null;
+    switch(kind){
+      case 'known':
+        if(value===true||value===1)return true;
+        if(value===false||value===0)return false;
+        fail('known must be boolean or 0/1');break;
+      case 'marks':if(!['done','review','fav'].includes(value))fail('invalid mark');return value;
+      case 'bookProgress':if(!['done','review'].includes(value))fail('invalid book progress');return value;
+      case 'rfiPosition':return finite(value,0,14400,'RFI position');
+      case 'rfiNote':if(typeof value!=='string'||value.length>LIMITS.noteChars)fail('invalid RFI note');return value;
+      case 'rfiCatalog':{
+        plain(value,'catalog');const out=jsonValue(value);
+        if(encoder.encode(JSON.stringify(out)).length>LIMITS.catalogBytes)fail('catalog is too large');return out;
+      }
+      case 'srs':{
+        plain(value,'SRS value');const keys=Object.keys(value);
+        // Existing exported records can still use the old {s,d} interval format.
+        if(keys.every(key=>['s','d'].includes(key))&&own(value,'s')&&own(value,'d')){
+          const step=integer(value.s,-1,1000000000,'legacy SRS step');
+          return {s:step,d:integer(value.d,0,864e13,'SRS due date')};
+        }
+        exact(value,['ef','iv','reps','d'],'SRS value');
+        return {ef:finite(value.ef,1,10,'SRS ease'),iv:finite(value.iv,0,1e9,'SRS interval'),reps:integer(value.reps,0,1e9,'SRS repetitions'),d:integer(value.d,0,864e13,'SRS due date')};
+      }
+      default:fail('unhandled kind');
+    }
+  }
+  function rawCounter(record){
+    let positive=record.base,negative=0;
+    for(const part of Object.values(record.parts)){positive+=part.p;negative+=part.n;}
+    if(!Number.isSafeInteger(positive)||!Number.isSafeInteger(negative))fail('counter sum exceeds safe precision');
+    const total=positive-negative;if(Math.abs(total)>LIMITS.counter)fail('counter total exceeds its range');return total;
+  }
+  function validate(record){
+    plain(record,'record');kindName(record.kind);keyName(record.key);
+    if(record.v!==VERSION)fail('unsupported record version');
+    let out;
+    if(COUNTERS.includes(record.kind)){
+      exact(record,['v','kind','key','type','base','parts'],'counter record');
+      if(record.type!=='counter')fail('counter has wrong type');
+      const base=integer(record.base,0,LIMITS.counter,'counter baseline');plain(record.parts,'counter parts');
+      const actors=Object.keys(record.parts).sort();if(actors.length>LIMITS.actors)fail('too many counter actors');
+      const parts=Object.create(null);
+      for(const actor of actors){actorName(actor);const part=record.parts[actor];exact(part,['p','n'],'counter component');parts[actor]={p:integer(part.p,0,LIMITS.counter,'positive component'),n:integer(part.n,0,LIMITS.counter,'negative component')};}
+      out={v:VERSION,kind:record.kind,key:record.key,type:'counter',base,parts};rawCounter(out);
+    }else{
+      exact(record,['v','kind','key','type','value','stamp'],'register record');
+      if(record.type!=='register')fail('register has wrong type');
+      out={v:VERSION,kind:record.kind,key:record.key,type:'register',value:normalizeValue(record.kind,record.value),stamp:stampValue(record.stamp)};
+    }
+    if(encoder.encode(JSON.stringify(out)).length>LIMITS.recordBytes)fail('record is too large');return out;
+  }
+  function seed(kind,key,value,stamp={clock:0,actor:'seed'}){
+    kindName(kind);keyName(key);value=normalizeValue(kind,value);
+    return validate(COUNTERS.includes(kind)?{v:VERSION,kind,key,type:'counter',base:value,parts:{}}:{v:VERSION,kind,key,type:'register',value,stamp});
+  }
+  function value(record){record=validate(record);return record.type==='counter'?Math.max(0,rawCounter(record)):record.value;}
+  function update(record,newValue,actor,stamp){
+    const out=validate(record);actorName(actor);newValue=normalizeValue(out.kind,newValue);
+    if(out.type==='counter'){
+      if(newValue===Math.max(0,rawCounter(out)))return out;
+      // Rebase an underflowed projection before the next intentional local write.
+      // Normal learning changes only increment; PN decrements are compensations,
+      // never a global history reset (whole-map import is disabled while bound).
+      const delta=newValue-rawCounter(out),part=out.parts[actor]||{p:0,n:0};
+      if(delta>0)part.p+=delta;else part.n-=delta;
+      out.parts[actor]=part;return validate(out);
+    }
+    const normalizedStamp=typeof stamp==='number'?stampValue({clock:stamp,actor}):stampValue(stamp);
+    if(normalizedStamp.actor!==actor)fail('stamp actor differs from writer');
+    if(compareStamp(normalizedStamp,out.stamp)<=0)fail('local register update requires a later stamp');
+    out.value=newValue;out.stamp=normalizedStamp;return validate(out);
+  }
+  function merge(left,right){
+    if(left==null&&right==null)fail('merge requires a record');
+    if(left==null)return validate(right);if(right==null)return validate(left);
+    const a=validate(left),b=validate(right);
+    if(a.kind!==b.kind||a.key!==b.key||a.type!==b.type)fail('record identities differ');
+    if(a.type==='counter'){
+      if(a.base!==b.base)fail('immutable counter baselines differ');
+      for(const [actor,p] of Object.entries(b.parts)){
+        const q=a.parts[actor]||{p:0,n:0};a.parts[actor]={p:Math.max(p.p,q.p),n:Math.max(p.n,q.n)};
+      }
+      return validate(a);
+    }
+    const order=compareStamp(a.stamp,b.stamp);
+    if(order===0&&JSON.stringify(a.value)!==JSON.stringify(b.value))fail('same writer stamp has conflicting values');
+    return order<0?b:a;
+  }
+  function id(kind,key){
+    kindName(kind);keyName(key);
+    const bytes=encoder.encode(JSON.stringify([kind,key])),alphabet='ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';let out='r1_';
+    for(let i=0;i<bytes.length;i+=3){const a=bytes[i],b=bytes[i+1],c=bytes[i+2];out+=alphabet[a>>2];out+=alphabet[((a&3)<<4)|((b??0)>>4)];if(i+1<bytes.length)out+=alphabet[((b&15)<<2)|((c??0)>>6)];if(i+2<bytes.length)out+=alphabet[c&63];}
+    if(out.length>1490)fail('document id is too long');return out;
+  }
+  function flatten(snapshot,stamp={clock:0,actor:'seed'}){
+    plain(snapshot,'snapshot');for(const kind of Object.keys(snapshot))kindName(kind);
+    const out=[];
+    for(const kind of KINDS){
+      if(!own(snapshot,kind))continue;const map=plain(snapshot[kind],kind+' map');
+      for(const key of Object.keys(map).sort())out.push(seed(kind,key,map[key],stamp));
+    }
+    return out;
+  }
+  function materialize(records){
+    if(!Array.isArray(records))fail('record list must be an array');
+    const merged=new Map();for(const raw of records){const r=validate(raw),key=id(r.kind,r.key);merged.set(key,merge(merged.get(key),r));}
+    const snapshot=Object.create(null);for(const kind of KINDS)snapshot[kind]=Object.create(null);
+    for(const recordId of [...merged.keys()].sort()){
+      const r=merged.get(recordId);
+      const v=value(r);if(r.type==='register'&&v===null)continue;
+      snapshot[r.kind][r.key]=r.kind==='known'?(v?1:0):v;
+    }
+    return snapshot;
+  }
+  function equal(left,right){return JSON.stringify(validate(left))===JSON.stringify(validate(right));}
+  root.FranSyncCore=Object.freeze({VERSION,COUNTERS,REGISTERS,KINDS,LIMITS,validate,normalizeValue,seed,value,update,merge,id,flatten,materialize,nextStamp,compareStamp,equal});
+})(globalThis);
+
+/* Durable, account-bound local sync state. No network or authentication tokens. */
+(function(root){
+  'use strict';
+  const VERSION=1, DEFAULT_NAME='franlearn-sync-v1';
+  const own=(o,k)=>Object.prototype.hasOwnProperty.call(o,k);
+  function failure(message){return new Error('FranSyncStore: '+message);}
+  function identity(raw){
+    if(!raw||typeof raw!=='object'||Array.isArray(raw))throw failure('invalid account binding');
+    for(const name of ['projectId','uid'])if(typeof raw[name]!=='string'||!raw[name]||raw[name].length>256||/[\u0000-\u001f]/u.test(raw[name]))throw failure('invalid '+name);
+    return {projectId:raw.projectId,uid:raw.uid};
+  }
+  function same(a,b){return !!a&&!!b&&a.projectId===b.projectId&&a.uid===b.uid;}
+  function guard(binding,expected){
+    if(!binding)throw failure('sync account is not initialized');
+    if(expected&&!same(binding,identity(expected)))throw failure('sync account changed');
+    return binding;
+  }
+  function asMode(mode){if(!['seeding','active'].includes(mode))throw failure('invalid binding mode');return mode;}
+  function backupId(){return 'backup_'+Date.now().toString(36)+'_'+(root.crypto?.randomUUID?.()||Math.random().toString(36).slice(2));}
+  function open(options={}){
+    const core=root.FranSyncCore;if(!core) return Promise.reject(failure('sync merge engine is unavailable'));
+    const provider=options.indexedDB||root.indexedDB,name=options.name||DEFAULT_NAME;
+    if(!provider||typeof provider.open!=='function')return Promise.reject(failure('IndexedDB is unavailable'));
+    if(typeof name!=='string'||! /^[A-Za-z0-9._-]{1,100}$/.test(name))return Promise.reject(failure('invalid database name'));
+    return new Promise((resolve,reject)=>{
+      let request,openFailed=false;
+      try{request=provider.open(name,VERSION);}catch(error){reject(error);return;}
+      request.onupgradeneeded=()=>{
+        const db=request.result;
+        if(!db.objectStoreNames.contains('records'))db.createObjectStore('records',{keyPath:'id'});
+        if(!db.objectStoreNames.contains('meta'))db.createObjectStore('meta',{keyPath:'key'});
+        if(!db.objectStoreNames.contains('backups'))db.createObjectStore('backups',{keyPath:'id'});
+      };
+      request.onerror=()=>{openFailed=true;reject(request.error||failure('cannot open local sync storage'));};
+      request.onblocked=()=>{openFailed=true;reject(failure('another tab is blocking the local sync storage upgrade'));};
+      request.onsuccess=()=>{
+        const db=request.result;if(openFailed){db.close();return;}db.onversionchange=()=>db.close();
+        function transact(names,mode,work){
+          return new Promise((done,no)=>{
+            let tx,reason,result,settled=false;
+            const finish=(error)=>{if(settled)return;settled=true;error?no(error):done(result);};
+            try{tx=db.transaction(names,mode);}catch(error){finish(error);return;}
+            const stores=Object.fromEntries(names.map(n=>[n,tx.objectStore(n)]));
+            const abort=error=>{reason=error;try{tx.abort();}catch(_){finish(error);}};
+            const safe=fn=>(...args)=>{try{return fn(...args);}catch(error){abort(error);}};
+            tx.oncomplete=()=>finish();
+            tx.onabort=()=>finish(reason||tx.error||failure('local transaction was aborted'));
+            tx.onerror=event=>{reason=reason||event.target?.error||tx.error;};
+            try{work(stores,safe,value=>{result=value;},abort);}catch(error){abort(error);}
+          });
+        }
+        const validateRecords=records=>{
+          if(!Array.isArray(records)||records.length>100000)throw failure('invalid record list');
+          const unique=new Map();
+          for(const input of records){const r=core.validate(input),id=core.id(r.kind,r.key);unique.set(id,core.merge(unique.get(id),r));}
+          return [...unique.entries()].map(([id,record])=>({id,record}));
+        };
+        const snapshotCopy=snapshot=>core.materialize(core.flatten(snapshot));
+        const makeBackup=(reason,snapshot)=>{
+          if(typeof reason!=='string'||!reason||reason.length>200)throw failure('invalid backup reason');
+          const normalized=snapshotCopy(snapshot);
+          return {id:backupId(),createdAt:Date.now(),reason,snapshot:normalized};
+        };
+        async function binding(){return transact(['meta'],'readonly',(s,safe,set)=>{s.meta.get('binding').onsuccess=safe(e=>set(e.target.result?.value||null));});}
+        async function load(){return transact(['meta','records'],'readonly',(s,safe,set)=>{
+          const output={binding:null,records:[],dirty:[],clock:null};let remaining=3;const ready=()=>{if(--remaining===0)set(output);};
+          s.meta.get('binding').onsuccess=safe(e=>{output.binding=e.target.result?.value||null;ready();});
+          s.meta.get('clock').onsuccess=safe(e=>{output.clock=e.target.result?.value||null;ready();});
+          s.records.getAll().onsuccess=safe(e=>{for(const entry of e.target.result){const r=core.validate(entry.record);if(entry.id!==core.id(r.kind,r.key))throw failure('local record identity mismatch');output.records.push(r);if(entry.dirty)output.dirty.push(r);}ready();});
+        });}
+        async function initialize(input){
+          const account=identity(input),mode=asMode(input.mode);
+          if(!['local','cloud'].includes(input.source))throw failure('invalid initialization source');
+          const entries=validateRecords(input.records),backup=makeBackup('before-'+input.source+'-initialization',input.snapshot);
+          let clock=null;for(const {record} of entries)if(record.type==='register'&&(!clock||core.compareStamp(record.stamp,clock)>0))clock=record.stamp;
+          await transact(['meta','records','backups'],'readwrite',(s,safe)=>{
+            s.meta.get('binding').onsuccess=safe(e=>{
+              if(e.target.result?.value)throw failure('sync storage is already initialized');
+              s.backups.add(backup);s.meta.put({key:'binding',value:{...account,mode}});s.meta.put({key:'clock',value:clock});
+              for(const entry of entries)s.records.add({...entry,dirty:input.source==='local'});
+            });
+          });return load();
+        }
+        async function applyLocal(changes,actor,expected,operation){
+          if(!Array.isArray(changes)||changes.length>100000)throw failure('invalid local change list');
+          // Validate the entire batch before opening a mutating transaction.
+          const intents=changes.map(change=>{
+            if(!change||typeof change!=='object'||!own(change,'oldValue')||!own(change,'newValue'))throw failure('invalid local change');
+            const id=core.id(change.kind,change.key),counter=core.COUNTERS.includes(change.kind);
+            const oldValue=core.normalizeValue(change.kind,change.oldValue),newValue=core.normalizeValue(change.kind,change.newValue);
+            return {id,kind:change.kind,key:change.key,counter,oldValue,newValue};
+          });
+          core.nextStamp(null,null,actor);if(expected)identity(expected);
+          let journal=null;
+          if(operation!==undefined){
+            if(!operation||typeof operation!=='object'||Array.isArray(operation)||typeof operation.id!=='string'||!Number.isSafeInteger(operation.sequence)||operation.sequence<1)throw failure('invalid journal operation');
+            core.nextStamp(null,null,operation.id);
+            journal={key:'journal:'+operation.id,sequence:operation.sequence};
+          }
+          await transact(['meta','records'],'readwrite',(s,safe)=>{
+            s.meta.get('binding').onsuccess=safe(e=>{
+              guard(e.target.result?.value,expected);
+              const commit=()=>{s.meta.get('clock').onsuccess=safe(e2=>{
+                let clock=e2.target.result?.value||null,index=0;
+                const next=()=>{
+                  if(index===intents.length){
+                    s.meta.put({key:'clock',value:clock});
+                    if(journal)s.meta.put({key:journal.key,value:{actor,sequence:journal.sequence}});
+                    return;
+                  }
+                  const intent=intents[index++];
+                  s.records.get(intent.id).onsuccess=safe(e3=>{
+                    const stored=e3.target.result;
+                    const current=stored?core.validate(stored.record):core.seed(intent.kind,intent.key,intent.counter?0:null);
+                    const delta=intent.counter?intent.newValue-intent.oldValue:0;
+                    if(intent.counter&&delta===0){next();return;}
+                    if(!intent.counter&&JSON.stringify(core.value(current))===JSON.stringify(intent.newValue)&&(stored||intent.oldValue===null)){next();return;}
+                    clock=core.nextStamp(clock,current.type==='register'?current.stamp:null,actor);
+                    const wanted=intent.counter?Math.max(0,core.value(current)+delta):intent.newValue;
+                    const record=core.update(current,wanted,actor,clock);
+                    s.records.put({id:intent.id,record,dirty:true});next();
+                  });
+                };next();
+              });};
+              if(!journal){commit();return;}
+              s.meta.get(journal.key).onsuccess=safe(e2=>{
+                const seen=e2.target.result?.value;
+                if(seen&&(!Number.isSafeInteger(seen.sequence)||seen.sequence<1||seen.actor!==actor))throw failure('journal writer or watermark is invalid');
+                const previous=seen?.sequence||0;
+                if(journal.sequence<=previous)return;
+                if(journal.sequence!==previous+1)throw failure('journal operations must be applied in sequence');
+                commit();
+              });
+            });
+          });return load();
+        }
+        async function mergeRemote(records,expected){
+          const entries=validateRecords(records);if(expected)identity(expected);
+          await transact(['meta','records'],'readwrite',(s,safe)=>{
+            s.meta.get('binding').onsuccess=safe(e=>{
+              guard(e.target.result?.value,expected);
+              s.meta.get('clock').onsuccess=safe(e2=>{
+                let clock=e2.target.result?.value||null,index=0;
+                const next=()=>{
+                  if(index===entries.length){s.meta.put({key:'clock',value:clock});return;}
+                  const {id,record:incoming}=entries[index++];
+                  s.records.get(id).onsuccess=safe(e3=>{
+                    const existing=e3.target.result,record=core.merge(existing?.record,incoming);
+                    if(record.type==='register'&&(!clock||core.compareStamp(record.stamp,clock)>0))clock=record.stamp;
+                    s.records.put({id,record,dirty:!core.equal(record,incoming)});next();
+                  });
+                };next();
+              });
+            });
+          });return load();
+        }
+        async function setMode(mode,expected){
+          asMode(mode);if(expected)identity(expected);
+          await transact(['meta'],'readwrite',(s,safe)=>{
+            s.meta.get('binding').onsuccess=safe(e=>{const current=guard(e.target.result?.value,expected);if(current.mode==='active'&&mode==='seeding')throw failure('active sync cannot return to seeding');s.meta.put({key:'binding',value:{...current,mode}});});
+          });return load();
+        }
+        async function backup(reason,snapshot){const item=makeBackup(reason,snapshot);await transact(['backups'],'readwrite',s=>{s.backups.add(item);});return item;}
+        async function backups(){return transact(['backups'],'readonly',(s,safe,set)=>{s.backups.getAll().onsuccess=safe(e=>set(e.target.result.map(({snapshot,...meta})=>({...meta,recordCount:Object.values(snapshot).reduce((n,map)=>n+Object.keys(map).length,0)})).sort((a,b)=>b.createdAt-a.createdAt)));});}
+        async function getBackup(id){if(typeof id!=='string'||id.length>200)throw failure('invalid backup id');return transact(['backups'],'readonly',(s,safe,set)=>{s.backups.get(id).onsuccess=safe(e=>set(e.target.result||null));});}
+        resolve(Object.freeze({binding,load,initialize,applyLocal,mergeRemote,setMode,backup,backups,getBackup,close:()=>db.close()}));
+      };
+    });
+  }
+  root.FranSyncStore=Object.freeze({VERSION,open});
+})(globalThis);
+
+/* Firebase transport only. FranSyncCore and the durable controller own progress semantics. */
+(function (root) {
+  'use strict';
+  const SDK_VERSION='13.4.0';
+  const APP_NAME='franlearn-progress-sync';
+  const CONFIG_FIELDS=['apiKey','authDomain','projectId','appId','messagingSenderId','storageBucket','measurementId'];
+  const MAX_TRANSACTION_RECORDS=100,MAX_TRANSACTION_BYTES=2*1024*1024;
+  const utf8=new TextEncoder();
+  function failure(code,message){const error=new Error(message);error.code='fran-sync/'+code;error.userMessage=message;return error;}
+  function cleanError(error){
+    if(typeof error?.code==='string'&&error.code.startsWith('fran-sync/'))return error;
+    const code=typeof error?.code==='string'&&/^[a-z][a-z0-9/-]{0,80}$/.test(error.code)?error.code:'unknown';
+    const messages={
+      'auth/popup-blocked':'Googleログインの画面を開けませんでした。ブラウザーのポップアップを許可してください。',
+      'auth/popup-closed-by-user':'Googleログインが完了しませんでした。もう一度ログインしてください。',
+      'auth/cancelled-popup-request':'Googleログインの画面を確認してください。',
+      'auth/unauthorized-domain':'このアプリのURLでGoogleログインを利用する準備がまだ完了していません。',
+      'auth/operation-not-allowed':'Googleログインの初期設定がまだ完了していません。',
+      'auth/network-request-failed':'通信できません。接続が戻ってから、もう一度お試しください。',
+      'auth/web-storage-unsupported':'このブラウザーではログインを保存できません。通常のブラウザーで開いてください。',
+      'permission-denied':'クラウドの記録にアクセスできません。ログインと同期の初期設定を確認してください。',
+      'unauthenticated':'Googleアカウントにもう一度ログインしてください。',
+      'unavailable':'クラウドに接続できません。端末の学習記録は保持されています。',
+      'deadline-exceeded':'クラウドへの接続が時間切れになりました。もう一度お試しください。',
+      'resource-exhausted':'クラウド同期の利用上限に達しました。時間をおいてお試しください。',
+      'aborted':'ほかの端末と同時に更新されました。もう一度同期してください。',
+      'failed-precondition':'クラウド同期の初期設定を確認してください。'
+    };
+    const result=new Error(messages[code]||'クラウド同期を完了できませんでした。端末の学習記録は保持されています。');
+    result.code=code;result.userMessage=result.message;return result;
+  }
+  function checkedConfig(input){
+    if(!input||typeof input!=='object'||Array.isArray(input))throw failure('invalid-config','クラウド同期の初期設定がまだ完了していません。');
+    const config={};
+    for(const key of CONFIG_FIELDS){
+      if(input[key]===undefined)continue;
+      if(typeof input[key]!=='string'||!input[key].trim()||input[key].length>300||/[\u0000-\u0020\u007f]/.test(input[key]))throw failure('invalid-config','クラウド同期の設定を確認してください。');
+      config[key]=input[key];
+    }
+    for(const key of ['apiKey','authDomain','projectId','appId'])if(!config[key])throw failure('invalid-config','クラウド同期の初期設定がまだ完了していません。');
+    if(!/^[a-z0-9][a-z0-9-]{4,61}[a-z0-9]$/.test(config.projectId)||!/^([a-z0-9-]+\.)+[a-z]{2,63}$/i.test(config.authDomain))throw failure('invalid-config','クラウド同期の設定を確認してください。');
+    return config;
+  }
+  function checkedToken(token){if(typeof token!=='string'||! /^[A-Za-z0-9_-]{16,96}$/.test(token))throw failure('invalid-data','同期の開始情報を確認できませんでした。');return token;}
+  function checkedMeta(value){
+    if(!value||typeof value!=='object'||Object.keys(value).sort().join(',')!=='owner,status,version'||value.version!==1||!['seeding','active'].includes(value.status))throw failure('invalid-data','クラウドの同期情報を確認できませんでした。記録は変更していません。');
+    return {version:1,status:value.status,owner:checkedToken(value.owner)};
+  }
+  async function loadSDK(){
+    try{
+      return await Promise.all([
+        import('https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js'),
+        import('https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js'),
+        import('https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js')
+      ]);
+    }catch{throw failure('sdk-load','同期に必要な機能を読み込めませんでした。インターネット接続を確認してください。');}
+  }
+  async function connect(input){
+    const config=checkedConfig(input),Core=root.FranSyncCore;
+    if(!Core?.validate||!Core?.merge)throw failure('invalid-config','同期に必要な機能を読み込めませんでした。');
+    const [App,Auth,DB]=await loadSDK();
+    try{
+      const existing=App.getApps().find(app=>app.name===APP_NAME);
+      if(existing&&CONFIG_FIELDS.some(key=>(existing.options[key]||'')!==(config[key]||'')))throw failure('invalid-config','クラウド同期の設定が変更されました。画面を再読み込みしてください。');
+      const app=existing||App.initializeApp(config,APP_NAME),auth=Auth.getAuth(app),db=DB.getFirestore(app);
+      await Auth.setPersistence(auth,Auth.browserLocalPersistence);
+      const subscriptions=new Set();let closed=false;
+      function ensureOpen(){if(closed)throw failure('closed','同期への接続は終了しています。もう一度ログインしてください。');}
+      function requireUID(uid){
+        ensureOpen();
+        if(typeof uid!=='string'||!uid||uid.includes('/')||uid!==auth.currentUser?.uid)throw failure('account-mismatch','同期に使用しているGoogleアカウントを確認してください。');
+        return uid;
+      }
+      function metaRef(uid){return DB.doc(db,'users',uid);}
+      function recordRef(uid,id){return DB.doc(db,'users',uid,'records',id);}
+      function recordsRef(uid){return DB.collection(db,'users',uid,'records');}
+      function record(value,id){
+        let valid;try{valid=Core.validate(value);}catch{throw failure('invalid-data','同期する学習記録を確認できませんでした。記録は保持されています。');}
+        if(id!==undefined&&Core.id(valid.kind,valid.key)!==id)throw failure('invalid-data','クラウドの学習記録の識別情報が一致しません。');
+        return valid;
+      }
+      function readRecords(snapshot){
+        const out=[];snapshot.forEach(item=>out.push(record(item.data(),item.id)));return out;
+      }
+      function watch(subscribe){
+        ensureOpen();let active=true,stop=()=>{};
+        const unsubscribe=()=>{if(!active)return;active=false;subscriptions.delete(unsubscribe);stop();};
+        stop=subscribe(()=>active&&!closed,unsubscribe);
+        subscriptions.add(unsubscribe);
+        if(!active){subscriptions.delete(unsubscribe);stop();}
+        return unsubscribe;
+      }
+      async function guarded(fn){try{ensureOpen();return await fn();}catch(error){throw cleanError(error);}}
+      function onAuth(callback){
+        if(typeof callback!=='function')throw new TypeError('onAuth requires a callback');
+        return watch(active=>Auth.onAuthStateChanged(auth,user=>{if(active())callback(user);}));
+      }
+      async function login(){
+        return guarded(async()=>{
+          const provider=new Auth.GoogleAuthProvider();provider.setCustomParameters({prompt:'select_account'});
+          const result=await Auth.signInWithPopup(auth,provider);ensureOpen();return result.user;
+        });
+      }
+      async function logout(){return guarded(async()=>{await Auth.signOut(auth);});}
+      function currentUser(){ensureOpen();return auth.currentUser;}
+      async function inspect(uid){
+        return guarded(async()=>{
+          requireUID(uid);
+          // Read metadata first: an active marker must precede the record query.
+          // Cached/optimistic data must never decide whether to seed or join.
+          const metadata=await DB.getDocFromServer(metaRef(uid));requireUID(uid);
+          const meta=metadata.exists()?checkedMeta(metadata.data()):null;
+          const snapshot=await DB.getDocsFromServer(recordsRef(uid));requireUID(uid);
+          return {meta,records:readRecords(snapshot)};
+        });
+      }
+      async function reserve(uid,token){
+        return guarded(async()=>{
+          requireUID(uid);checkedToken(token);
+          const result=await DB.runTransaction(db,async tx=>{
+            requireUID(uid);const ref=metaRef(uid),snapshot=await tx.get(ref);requireUID(uid);
+            if(snapshot.exists())return checkedMeta(snapshot.data());
+            const meta={version:1,status:'seeding',owner:token};tx.set(ref,meta);return meta;
+          });requireUID(uid);return result;
+        });
+      }
+      async function finish(uid,token){
+        return guarded(async()=>{
+          requireUID(uid);checkedToken(token);
+          const result=await DB.runTransaction(db,async tx=>{
+            requireUID(uid);const ref=metaRef(uid),snapshot=await tx.get(ref);requireUID(uid);
+            if(!snapshot.exists())throw failure('not-seeded','クラウド同期の開始処理がまだ完了していません。');
+            const meta=checkedMeta(snapshot.data());
+            if(meta.owner!==token)throw failure('seed-owner','最初に同期を開始した端末で、開始処理を完了してください。');
+            if(meta.status==='active')return meta;
+            const active={...meta,status:'active'};tx.set(ref,active);return active;
+          });requireUID(uid);return result;
+        });
+      }
+      async function push(uid,values){
+        return guarded(async()=>{
+          requireUID(uid);
+          if(!Array.isArray(values))throw failure('invalid-data','同期する学習記録を確認できませんでした。');
+          // Validate every pending record before the first transaction is sent.
+          const unique=new Map();
+          for(const input of values){const valid=record(input),id=Core.id(valid.kind,valid.key);try{unique.set(id,Core.merge(unique.get(id),valid));}catch{throw failure('invalid-data','同期する学習記録に不整合があり、送信を中止しました。');}}
+          const entries=Array.from(unique,([id,value])=>({id,value})),ack=[];
+          async function commit(chunk){
+            requireUID(uid);
+            try{
+              const accepted=await DB.runTransaction(db,async tx=>{
+                requireUID(uid);
+                const refs=chunk.map(item=>recordRef(uid,item.id));
+                const [metadata,...snapshots]=await Promise.all([tx.get(metaRef(uid)),...refs.map(ref=>tx.get(ref))]);requireUID(uid);
+                if(!metadata.exists())throw failure('not-seeded','先にこの端末からクラウド同期を開始してください。');
+                checkedMeta(metadata.data());
+                const merged=chunk.map((item,index)=>{
+                  const previous=snapshots[index].exists()?record(snapshots[index].data(),item.id):null;
+                  try{return Core.merge(previous,item.value);}catch{throw failure('invalid-data','クラウドと端末の記録を安全に統合できませんでした。端末の記録は保持されています。');}
+                });
+                if(chunk.length>1&&merged.reduce((total,item)=>total+utf8.encode(JSON.stringify(item)).length,0)>MAX_TRANSACTION_BYTES)throw failure('split-transaction','同期を小分けにします。');
+                // All reads and validation precede the first write. Retried callbacks
+                // only merge immutable inputs; no local application state is changed.
+                merged.forEach((value,index)=>tx.set(refs[index],value));return merged;
+              });requireUID(uid);ack.push(...accepted);
+            }catch(error){
+              if(error?.code==='fran-sync/split-transaction'&&chunk.length>1){const middle=Math.ceil(chunk.length/2);await commit(chunk.slice(0,middle));await commit(chunk.slice(middle));}
+              else throw error;
+            }
+          }
+          for(let index=0;index<entries.length;index+=MAX_TRANSACTION_RECORDS)await commit(entries.slice(index,index+MAX_TRANSACTION_RECORDS));
+          return ack;
+        });
+      }
+      function subscribe(uid,onRecords,onError){
+        requireUID(uid);
+        if(typeof onRecords!=='function'||typeof onError!=='function')throw new TypeError('subscribe requires record and error callbacks');
+        return watch((active,unsubscribe)=>DB.onSnapshot(recordsRef(uid),{includeMetadataChanges:true},snapshot=>{
+          if(!active())return;
+          let values;
+          try{
+            requireUID(uid);
+            // Only confirmed server snapshots feed the durable merge. Including
+            // metadata events ensures cache -> server does not lose equal data.
+            if(snapshot.metadata?.fromCache||snapshot.metadata?.hasPendingWrites)return;
+            values=readRecords(snapshot);
+          }catch(error){unsubscribe();onError(cleanError(error));return;}
+          onRecords(values);
+        },error=>{if(active()){unsubscribe();onError(cleanError(error));}}));
+      }
+      function close(){if(closed)return;closed=true;for(const unsubscribe of Array.from(subscriptions))unsubscribe();}
+      return Object.freeze({onAuth,login,logout,currentUser,inspect,reserve,finish,push,subscribe,close});
+    }catch(error){throw cleanError(error);}
+  }
+  root.FranFirebase=Object.freeze({SDK_VERSION,connect});
+})(typeof window==='undefined'?globalThis:window);
+
+/* Account-bound synchronization controller. Local journaling precedes network work. */
+(function(root){
+  'use strict';
+  function create(options={}){
+    const app=options.app||root.FranSyncApp,core=options.core||root.FranSyncCore;
+    const storage=options.storage||root.localStorage,events=options.events||root;
+    const config=options.config===undefined?root.FRANLEARN_FIREBASE_CONFIG:options.config;
+    const storeProvider=options.storeProvider||(()=>root.FranSyncStore.open());
+    const transportFactory=options.transportFactory||((c)=>root.FranFirebase.connect(c));
+    const uuid=()=>root.crypto.randomUUID().replace(/-/g,'');
+    const session=uuid(),prefix='fl_sync_journal_';
+    function equal(a,b){
+      if(a===b)return true;
+      if(!a||!b||typeof a!=='object'||typeof b!=='object'||Array.isArray(a)!==Array.isArray(b))return false;
+      const keys=Object.keys(a);return keys.length===Object.keys(b).length&&keys.every(key=>Object.prototype.hasOwnProperty.call(b,key)&&equal(a[key],b[key]));
+    }
+    const fields={fl_counts:'counts',fl_errors:'errors',fl_time:'time',fl_known:'known',fl_marks:'marks',fl_srs:'srs',fl_book_progress:'bookProgress',fl_rfi_positions:'rfiPosition'};
+    let actor,seedOwner;try{actor=storage.getItem('fl_sync_device')||uuid();storage.setItem('fl_sync_device',actor);seedOwner=storage.getItem('fl_sync_seed_owner')||uuid();storage.setItem('fl_sync_seed_owner',seedOwner);}catch(_) {actor=uuid();seedOwner=uuid();}
+    let db,transport,binding=null,user=null,unsubscribe=null,authStop=null,closed=false;
+    let localQueue=Promise.resolve(),observed=app.snapshot(),revision=0,sequence=0,early=[],journalingError=null,unwritten=[],localReady=false,otherTabBound=false;
+    let state={phase:config?'loading':'unconfigured',pending:0,lastSync:null,email:''};
+    let epoch=0,timer=null,pushing=null,connecting=null,networkReady=false,channel=null,ready;
+    function emit(phase,extra={}){state={...state,phase,...extra};events.dispatchEvent(new CustomEvent('franlearn-sync-status',{detail:{...state}}));}
+    function failure(error){
+      const code=String(error?.code||'');
+      const message=code.includes('popup-blocked')?'Googleログインの画面がブロックされました。ブラウザーでポップアップを許可して、もう一度ログインしてください。':code.includes('unauthorized-domain')?'このアプリのURLをFirebaseの認証設定に登録する必要があります。':code.includes('permission-denied')?'同期先へのアクセスが拒否されました。ログインと同期の設定を確認してください。':code.includes('popup-closed')||code.includes('cancelled-popup')?'Googleログインをキャンセルしました。':error?.userMessage||'同期できませんでした。端末の学習記録は保持されています。接続を確認して、もう一度同期してください。';
+      emit(root.navigator?.onLine===false?'offline':'error',{message,pending:state.pending});
+    }
+    function serial(fn){const job=localQueue.then(fn);localQueue=job.catch(failure);return job;}
+    function summary(s){return {done:Object.values(s.marks||{}).filter(x=>x==='done').length,review:Object.values(s.marks||{}).filter(x=>x==='review').length,bookDone:Object.values(s.bookProgress||{}).filter(x=>x==='done').length,notes:Object.values(s.rfiNote||{}).filter(Boolean).length,seconds:Object.values(s.time||{}).reduce((a,b)=>a+b,0)};}
+    function changesBetween(before,after,kinds=core.KINDS){
+      const changes=[];for(const kind of kinds){const a=before[kind]||{},b=after[kind]||{},fallback=core.COUNTERS.includes(kind)?0:null;
+        for(const key of new Set([...Object.keys(a),...Object.keys(b)])){const oldValue=a[key]??fallback,newValue=b[key]??fallback;if(!equal(oldValue,newValue))changes.push({kind,key,oldValue,newValue});}
+      }return changes;
+    }
+    function journal(changes){
+      if(!changes.length||!binding)return;
+      unwritten.push(changes);try{writePending();}catch(error){failure(error);return;}
+      serial(async()=>{await replay();schedule();});
+    }
+    function writePending(){
+      while(unwritten.length){
+        const operation={id:session,sequence:sequence+1},key=prefix+session+'_'+operation.sequence;
+        const entry={binding:{projectId:binding.projectId,uid:binding.uid},actor,operation,changes:unwritten[0]};
+        try{storage.setItem(key,JSON.stringify(entry));sequence=operation.sequence;unwritten.shift();journalingError=null;}
+        catch(error){journalingError=error;error.userMessage='同期用の記録を保存できません。端末の空き容量を確認し、記録をバックアップしてください。';throw error;}
+      }
+    }
+    function capture(event){
+      if(closed)return;
+      const key=event.detail?.storageKey;let kinds;
+      if(fields[key])kinds=[fields[key]];else if(key==='fl_rfi_note_catalog')kinds=['rfiCatalog'];else if(key?.startsWith('fl_rfi_note_'))kinds=['rfiNote'];else return;
+      const next=app.snapshot();let changes;
+      if(kinds[0]==='rfiNote'){
+        const id=key.slice(12),before={rfiNote:{[id]:observed.rfiNote[id]}},after={rfiNote:{[id]:next.rfiNote[id]}};
+        changes=changesBetween(before,after,kinds);if(id in next.rfiNote)observed.rfiNote[id]=next.rfiNote[id];else delete observed.rfiNote[id];
+      }else{changes=changesBetween(observed,next,kinds);for(const kind of kinds)observed[kind]=next[kind];}
+      if(!changes.length)return;revision++;
+      if(binding)journal(changes);else if(!localReady)early.push(changes);
+    }
+    function journals(){
+      const entries=[];for(let i=0;i<storage.length;i++){const key=storage.key(i);if(!key?.startsWith(prefix))continue;
+        const entry=JSON.parse(storage.getItem(key));if(entry.binding?.projectId!==binding.projectId||entry.binding?.uid!==binding.uid)continue;
+        if(!entry.operation||key!==prefix+entry.operation.id+'_'+entry.operation.sequence||!Array.isArray(entry.changes))throw Error('Invalid sync journal');entries.push({key,...entry});
+      }return entries.sort((a,b)=>a.operation.id.localeCompare(b.operation.id)||a.operation.sequence-b.operation.sequence);
+    }
+    async function replay(){
+      if(!binding)return;
+      writePending();
+      for(const entry of journals()){await db.applyLocal(entry.changes,entry.actor,binding,entry.operation);storage.removeItem(entry.key);}
+    }
+    function announce(){try{channel?.postMessage({type:'updated'});}catch(_){} }
+    async function settledView(incoming){
+      if(!binding)return db.load();
+      // Flush before every await boundary, and retry if a user edit occurred meanwhile.
+      app.flush();await replay();
+      if(incoming?.length)await db.mergeRemote(incoming,binding);
+      for(let attempts=0;attempts<20;attempts++){
+        app.flush();await replay();const rev=revision,loaded=await db.load();app.flush();
+        if(rev!==revision)continue;
+        if(journalingError)throw journalingError;
+        binding=loaded.binding;const next=core.materialize(loaded.records);
+        const changed={};for(const kind of core.KINDS)if(!equal(observed[kind],next[kind]))changed[kind]=next[kind];
+        if(Object.keys(changed).length){app.apply(changed);observed=app.snapshot();}
+        state.pending=loaded.dirty.length;return loaded;
+      }
+      throw Error('Learning state is busy');
+    }
+    function schedule(delay=15000){if(closed||timer||!networkReady||!user||!binding)return;timer=setTimeout(()=>{timer=null;syncNow().catch(failure);},delay);}
+    function sameUser(expected){return !closed&&user?.uid===expected.uid&&binding?.uid===expected.uid&&binding?.projectId===config?.projectId;}
+    function listen(){
+      unsubscribe?.();unsubscribe=null;if(!networkReady||!binding||!user||binding.mode==='seeding')return;
+      const expected={...binding},myEpoch=epoch;
+      unsubscribe=transport.subscribe(user.uid,records=>{
+        if(epoch!==myEpoch||!sameUser(expected))return;
+        serial(async()=>{if(epoch!==myEpoch||!sameUser(expected))return;await settledView(records);announce();schedule();});
+      },failure);
+    }
+    async function authChanged(nextUser){
+      if(closed)return;
+      const myEpoch=++epoch;user=nextUser;networkReady=false;unsubscribe?.();unsubscribe=null;
+      state.email=user?.email||'';state.message='';
+      if(!user){emit('signedout',{email:'',message:''});return;}
+      if(binding&&(binding.uid!==user.uid||binding.projectId!==config.projectId)){emit('accountMismatch',{message:''});return;}
+      emit('loading',{message:''});
+      try{
+        const existingBinding=!binding?await db.binding():null;if(myEpoch!==epoch)return;
+        if(existingBinding){
+          otherTabBound=true;emit('error',{message:'別のタブで同期が設定されました。この画面の記録をバックアップしてから、画面を再読み込みしてください。'});return;
+        }
+        const cloud=await transport.inspect(user.uid);if(myEpoch!==epoch)return;
+        if(binding){
+          if(!cloud.meta){const error=Error('Missing account metadata');error.userMessage='同期先の記録が見つかりません。端末の記録を保持しています。';throw error;}
+          if(cloud.meta.status==='seeding'&&cloud.meta.owner!==seedOwner){emit('error',{message:'最初の端末で同期の準備を完了してください。'});return;}
+          await serial(async()=>{if(myEpoch!==epoch)return;await settledView(cloud.records);});
+          if(myEpoch!==epoch)return;networkReady=true;listen();await syncNow();
+        }else if(!cloud.meta){emit('seed',{message:'',localSummary:summary(app.snapshot())});}
+        else if(cloud.meta.status==='active'){emit('join',{message:'',localSummary:summary(app.snapshot()),cloudSummary:summary(core.materialize(cloud.records))});}
+        else if(cloud.meta.owner===seedOwner){emit('seed',{message:'初回の同期設定を続けます。',localSummary:summary(app.snapshot())});}
+        else{emit('error',{message:'最初の端末で同期の準備中です。完了後に、もう一度同期してください。'});}
+      }catch(error){if(myEpoch===epoch)failure(error);}
+    }
+    async function startLocal(){
+      await ready;if(!user||binding)throw Error('Sync cannot be initialized');
+      const uid=user.uid,myEpoch=epoch;emit('syncing',{message:'最初の学習記録を同期しています。'});
+      const meta=await transport.reserve(uid,seedOwner);if(myEpoch!==epoch)return;
+      if(meta.status!=='seeding'||meta.owner!==seedOwner){await authChanged(user);return;}
+      await serial(async()=>{
+        if(myEpoch!==epoch||user?.uid!==uid||binding)return;
+        app.flush();const initial=app.snapshot(),records=core.flatten(initial,{clock:Date.now(),actor});
+        const loaded=await db.initialize({projectId:config.projectId,uid,mode:'seeding',records,snapshot:initial,source:'local'});
+        binding=loaded.binding;const current=app.snapshot();journal(changesBetween(initial,current));observed=current;await replay();
+      });
+      if(myEpoch!==epoch){await authChanged(user);return;}networkReady=true;listen();await syncNow();
+    }
+    async function useCloud(){
+      await ready;if(!user||binding)throw Error('Sync cannot be initialized');
+      const uid=user.uid,myEpoch=epoch;emit('loading',{message:'この端末の記録をバックアップしています。'});
+      const cloud=await transport.inspect(uid);if(myEpoch!==epoch)return;
+      if(cloud.meta?.status!=='active')throw Error('Initial sync is not complete');
+      await serial(async()=>{
+        if(myEpoch!==epoch||user?.uid!==uid||binding)return;
+        app.flush();const initial=app.snapshot();app.backup();
+        const loaded=await db.initialize({projectId:config.projectId,uid,mode:'active',records:cloud.records,snapshot:initial,source:'cloud'});
+        binding=loaded.binding;const current=app.snapshot();journal(changesBetween(initial,current));observed=current;if(myEpoch===epoch&&user?.uid===uid)await settledView();
+      });
+      if(myEpoch!==epoch){await authChanged(user);return;}networkReady=true;listen();await syncNow();
+    }
+    async function syncNow(){
+      await ready;if(pushing)return pushing;
+      if(!transport||!user)return;
+      if(!networkReady){await authChanged(user);return;}
+      if(!binding)return;
+      const expected={...binding},myEpoch=epoch;
+      pushing=(async()=>{
+        emit('syncing',{message:''});
+        let loaded=await serial(()=>settledView());
+        for(let pass=0;pass<20&&loaded.dirty.length;pass++){
+          if(myEpoch!==epoch||!sameUser(expected))return;
+          const batch=loaded.dirty.slice(0,100),acks=await transport.push(expected.uid,batch);
+          if(myEpoch!==epoch||!sameUser(expected))return;
+          loaded=await serial(()=>settledView(acks));announce();
+        }
+        if(myEpoch!==epoch||!sameUser(expected))return;
+        if(!loaded.dirty.length&&binding.mode==='seeding'){
+          await transport.finish(expected.uid,seedOwner);
+          if(myEpoch!==epoch)return;loaded=await db.setMode('active',expected);binding=loaded.binding;listen();
+        }
+        emit(loaded.dirty.length?'syncing':'synced',{message:'',pending:loaded.dirty.length,lastSync:Date.now()});
+        if(loaded.dirty.length)schedule(1000);
+      })().catch(error=>{failure(error);schedule(30000);throw error;}).finally(()=>{pushing=null;});
+      return pushing;
+    }
+    async function connect(){
+      if(transport)return transport;
+      if(connecting)return connecting;
+      connecting=(async()=>{const connection=await transportFactory(config);if(closed){connection.close?.();throw Error('Sync is closed');}transport=connection;authStop=transport.onAuth(next=>{authChanged(next).catch(failure);});return transport;})().finally(()=>{connecting=null;});
+      return connecting;
+    }
+    async function login(){await ready;if(!config)return;await connect();return transport.login();}
+    async function logout(){await ready;if(binding)await serial(()=>settledView());if(transport)await transport.logout();}
+    async function backup(){await ready;app.flush();if(binding)await serial(()=>settledView());return app.backup();}
+    function wake(){
+      if(closed)return;
+      (async()=>{
+        if(binding)await serial(()=>settledView());
+        if(config&&!transport)await connect();
+        else if(user&&!networkReady)await authChanged(user);
+        else schedule(1000);
+      })().catch(failure);
+    }
+    function onStorage(event){if(event.key?.startsWith(prefix))wake();}
+    events.addEventListener('franlearn-progress-change',capture);events.addEventListener('online',wake);events.addEventListener('focus',wake);events.addEventListener('storage',onStorage);
+    if(options.broadcast!==false&&root.BroadcastChannel){channel=new BroadcastChannel('franlearn-sync');channel.onmessage=()=>wake();}
+    ready=(async()=>{
+      try{
+        db=await storeProvider();const loaded=await db.load();binding=loaded.binding;localReady=true;
+        if(binding){for(const changes of early)journal(changes);early=[];await serial(()=>settledView());}else early=[];
+        if(!config){emit('unconfigured',{message:''});return;}
+        await connect();
+      }catch(error){failure(error);}
+    })();
+    async function close(){closed=true;clearTimeout(timer);unsubscribe?.();authStop?.();channel?.close();transport?.close?.();events.removeEventListener('franlearn-progress-change',capture);events.removeEventListener('online',wake);events.removeEventListener('focus',wake);events.removeEventListener('storage',onStorage);await localQueue;db?.close();}
+    return Object.freeze({ready,login,logout,startLocal,useCloud,syncNow,backup,isBound:()=>!localReady||!!binding||otherTabBound,status:()=>({...state}),close});
+  }
+  root.FranCloudFactory=Object.freeze({create});
+})(globalThis);
+
+window.FranCloud=window.FranCloudFactory.create();
 /* ---------- master ---------- */
 function renderAll(){
   if(mode==='rfi'){rfiRender();return;}
