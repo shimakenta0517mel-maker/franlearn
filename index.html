@@ -763,12 +763,12 @@
 .jp-visibility-bar button{font-weight:600}
 .jp-visibility-bar button[aria-pressed=true]{border-color:var(--bleu);color:var(--bleu)}
 .jp-card-toggle{margin-left:auto;font-size:11px;flex-shrink:0}
-#learnView .card.jp-concealed .jp,#learnView .card.jp-concealed .exjp,#learnView .card.jp-concealed .wl-jp,#learnView .card.jp-concealed .wl-note,#learnView .card.jp-concealed .note{display:none!important}
+#learnView .card.jp-concealed .jp,#learnView .card.jp-concealed .exjp,#learnView .card.jp-concealed .wl-jp,#learnView .card.jp-concealed .wl-note,#learnView .card.jp-concealed .note,#learnView .card.jp-concealed .bookwordjp{display:none!important}
 
 
-.wl-audio{display:inline-flex;align-items:center;justify-content:center;gap:5px;min-width:44px;min-height:44px;margin-left:auto;padding:7px 10px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--bleu);font:inherit;font-size:12px;cursor:pointer;flex-shrink:0}
-.wl-audio svg{display:block;width:16px;height:16px;fill:currentColor;flex-shrink:0}
-.wl-audio.on{color:white;background:var(--bleu);border-color:var(--bleu)}
+.wl-audio{display:inline-block;min-width:44px;min-height:44px;max-width:100%;margin:0;padding:4px 0;border:0;border-radius:4px;background:transparent;color:inherit;font:inherit;font-size:15px;font-weight:650;line-height:1.5;text-align:left;white-space:normal;overflow-wrap:anywhere;cursor:pointer;flex-shrink:1}
+
+.wl-audio.on{color:inherit;background:transparent;text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:4px}body.dark .wl-audio:focus-visible{outline-color:#7db4ff}
 .wl-audio:focus-visible{outline:2px solid var(--bleu);outline-offset:2px}
 .wl-audio-caption{font-size:11px;color:var(--muted);margin:5px 0 8px}
 
@@ -777,7 +777,7 @@
 .sync-dialog::backdrop{background:#0008}.sync-dialog:not([open]){display:none}.sync-heading{display:flex;align-items:center;justify-content:space-between;gap:12px}.sync-heading h2{margin:0;font-size:20px}.sync-dialog p{line-height:1.75}.sync-dialog button,.sync-update button{font:inherit;min-height:44px;padding:9px 13px;border:1px solid var(--line);border-radius:9px;background:var(--card);color:var(--ink);cursor:pointer}.sync-dialog button:disabled{opacity:.55;cursor:wait}.sync-dialog button:focus-visible,.sync-update button:focus-visible{outline:2px solid var(--bleu);outline-offset:2px}.sync-actions{display:flex;gap:9px;flex-wrap:wrap;margin:18px 0}.sync-actions #syncLogin,.sync-actions #syncStartLocal,.sync-actions #syncUseCloud{background:var(--bleu);color:#fff;border-color:var(--bleu)}.sync-muted{color:var(--muted);font-size:12px;overflow-wrap:anywhere}.sync-initial{padding:10px 14px;background:var(--bg);border:1px solid var(--line);border-radius:10px;font-size:13px}.sync-update{display:flex;align-items:center;gap:10px;justify-content:space-between;flex-wrap:wrap;padding:10px 14px;margin:12px 0;background:var(--card);border:1px solid var(--line);border-radius:10px;font-size:12px}.sync-update[hidden],.sync-dialog [hidden]{display:none!important}.sync-dialog.sync-fallback{position:fixed;inset:0;margin:auto;z-index:10000;height:max-content}.sync-dialog.sync-fallback[open]{outline:100vmax solid #0008}
 
 .bookwordsource{border-top:1px solid var(--line);margin-top:14px;padding-top:12px;font-size:12px;color:var(--muted)}
-.bookwordsource summary{cursor:pointer;line-height:1.6}.bookwordexamples{display:grid;gap:8px;margin-top:8px;max-height:300px;overflow:auto}.bookwordexample{display:grid;gap:5px;text-align:left;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:10px;min-height:44px;font:inherit;cursor:pointer}.bookwordexample [lang=fr]{font-size:14px;line-height:1.5}
+.bookwordsource summary{cursor:pointer;line-height:1.6}.bookwordexamples{display:grid;gap:8px;margin-top:8px;max-height:300px;overflow:auto}.bookwordexample{display:grid;gap:5px;text-align:left;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:10px;min-height:44px;font:inherit;cursor:pointer}.bookwordexample [lang=fr]{font-size:14px;line-height:1.5}.bookwordjp{font-size:13px;line-height:1.65;color:var(--muted);overflow-wrap:anywhere}
 .bookwordexample[aria-pressed="true"]{border-color:var(--bleu);box-shadow:inset 3px 0 var(--bleu)}.bookwordstatus{font-size:12px;line-height:1.6;margin-top:8px}.bookwordstatus:empty{display:none}
 </style>
 </head>
@@ -17074,7 +17074,7 @@ function _silentWav(sec){
 function kaStart(){try{if(!_ka){_ka=new Audio(_silentWav(0.5));_ka.loop=true;_ka.volume=0.001;_ka.preload='auto';}if(_ka.paused){const p=_ka.play();if(p&&p.catch)p.catch(()=>{});}}catch(e){}}
 function kaStop(){try{if(_ka)_ka.pause();}catch(e){}}
 // 実機切り分け用の診断（ビルド識別／indexロード状況／直近に実際に鳴った音源）
-const BUILD_ID='1202-0836'; // deploy-gh.ps1 が本番反映時に日時スタンプへ自動置換する
+const BUILD_ID='1202-0852'; // deploy-gh.ps1 が本番反映時に日時スタンプへ自動置換する
 let _lastSrc='—';
 function setDiag(){var e=document.getElementById('setDiag');if(!e)return;
   e.textContent='診断: ビルド '+BUILD_ID+' ／ AI音声index 仏'+audioSet.size+'・男'+audioSetM.size+'・日'+audioSetJa.size+' ／ 直近の音源: '+_lastSrc;}
@@ -17399,11 +17399,9 @@ function appendWordLinks(card,key){
     for(const entry of links[field]){
       const row=document.createElement('li');
       const top=document.createElement('div');top.className='wl-line';
-      const fr=document.createElement('span');fr.className='wl-fr';fr.lang='fr';fr.textContent=entry.fr;top.appendChild(fr);
+      const fr=document.createElement('button');fr.type='button';fr.className='wl-fr wl-audio';fr.lang='fr';fr.textContent=entry.fr;
+      fr.setAttribute('aria-label',entry.fr+'の音声を再生');fr.title='AI音声で読み上げ';fr.onclick=()=>playWordLink(entry.fr,fr);top.appendChild(fr);
       if(entry.pos){const pos=document.createElement('span');pos.className='wl-pos';pos.textContent=entry.pos;top.appendChild(pos);}
-      const audio=document.createElement('button');audio.type='button';audio.className='wl-audio';audio.setAttribute('aria-label',entry.fr+'の音声を再生');audio.title='AI音声で読み上げ';
-      audio.innerHTML='<svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 9v6h4l5 4V5L7 9H3zm12-1.6v9.2a5 5 0 0 0 0-9.2zM15 3v2.1a7 7 0 0 1 0 13.8V21a9 9 0 0 0 0-18z"/></svg><span>音声</span>';
-      audio.onclick=()=>playWordLink(entry.fr,audio);top.appendChild(audio);
       row.appendChild(top);
       const jp=document.createElement('div');jp.className='wl-jp';jp.textContent=entry.jp;row.appendChild(jp);
       if(entry.note){const note=document.createElement('div');note.className='wl-note';note.textContent=entry.note;row.appendChild(note);}
@@ -17582,7 +17580,8 @@ function appendBookVocabSource(card,key){
       const b=document.createElement('button');b.type='button';b.className='bookwordexample';b.setAttribute('aria-pressed','false');
       const label=document.createElement('span');label.textContent='例文 '+id+' · 原音声を再生';
       const text=document.createElement('span');text.lang='fr';text.textContent=item.fr;
-      b.append(label,text);b.onclick=()=>playBookVocabClip(item,b,label,status,details);list.appendChild(b);
+      const jp=document.createElement('span');jp.className='bookwordjp';jp.lang='ja';jp.textContent=item.ja;
+      b.append(label,text,jp);b.onclick=()=>playBookVocabClip(item,b,label,status,details);list.appendChild(b);
     }
     details.append(list,status);
   });
