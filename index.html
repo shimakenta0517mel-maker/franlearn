@@ -337,6 +337,8 @@
   body.dark .weakrow{background:#202739;border-color:#2a3147}
   body.dark .weakrow .wrank{background:#2c3656;color:#aebdde}
   body.dark .weaklist .weakrow:nth-child(-n+3) .wrank{background:#3a2326;color:#ff9c92}
+  .hfexample-source{font-size:11.5px;line-height:1.55;color:var(--muted);margin-top:8px;overflow-wrap:anywhere}
+  .practice-preview{margin-top:12px;padding-top:12px;border-top:1px solid var(--line);line-height:1.6}.practice-preview summary{cursor:pointer;font-size:13px;font-weight:600}.practice-preview p{margin:8px 0}.practice-ex{font-size:14px;overflow-wrap:anywhere}
   .hfstage{margin-top:13px;font-size:11.5px;font-weight:700;letter-spacing:.5px;color:var(--green-text);min-height:15px}
   .hfctrl{display:flex;gap:10px;justify-content:center;margin-top:15px;align-items:center}
   .hfctrl button{border:none;border-radius:50%;width:46px;height:46px;background:var(--card);border:1px solid var(--line);cursor:pointer;font-size:17px;display:flex;align-items:center;justify-content:center;color:var(--ink)}
@@ -918,6 +920,7 @@
         <div class="hfjp" id="hfjp">ハンズフリー再生</div>
         <div class="hfex" id="hfex" lang="fr"></div>
         <div class="hfexjp" id="hfexjp"></div>
+        <div class="hfexample-source" id="hfExampleSource"></div>
         <div class="hfstage" id="hfstage"></div>
       </div>
       <div class="hfctrl">
@@ -17547,8 +17550,9 @@ function recordedJapaneseMeaning(key,word,meaning){
   return recordedJapaneseForCard(key).find(clip=>!clip.audioOnly&&Array.isArray(clip.bindings)&&clip.bindings.some(binding=>binding.key===key&&binding.word===word&&binding.meaning===meaning))||null;
 }
 function recordedMeaningForPlayback(text,lang,context){
-  if(ttsMode!=='native'||lang!=='ja'||!context||text!==context.meaning)return null;
-  return recordedJapaneseMeaning(context.key,context.word,context.meaning);
+  if(ttsMode!=='native'||lang!=='ja'||!context)return null;
+  const clip=recordedJapaneseMeaning(context.key,context.word,context.meaning);
+  return clip&&text===clip.text?clip:null;
 }
 function recordedClipLabel(clip){return clip.lang==='ja'?'日本語':clip.kind==='word'?'単語':'例文';}
 // Reuse the persistent player and its caller's cancellation token. Failure of a
@@ -17562,7 +17566,6 @@ async function playResolvedText(text,lang,button,isCurrent=()=>true,meaningConte
   if(!isCurrent())return 'cancel';
   if(result!==false)return result;
   if(recordedForUrl(url)){
-    if(meaningClip&&typeof meaningContext.onFallback==='function')meaningContext.onFallback();
     url=await resolveUrl(text,lang,true);
     if(!isCurrent())return 'cancel';
     if(lang==='fr'||meaningClip)setMedia(text,'');
@@ -17700,7 +17703,7 @@ function _silentWav(sec){
 function kaStart(){try{if(!_ka){_ka=new Audio(_silentWav(0.5));_ka.loop=true;_ka.volume=0.001;_ka.preload='auto';}if(_ka.paused){const p=_ka.play();if(p&&p.catch)p.catch(()=>{});}}catch(e){}}
 function kaStop(){try{if(_ka)_ka.pause();}catch(e){}}
 // 実機切り分け用の診断（ビルド識別／indexロード状況／直近に実際に鳴った音源）
-const BUILD_ID='1203-2159'; // deploy-gh.ps1 が本番反映時に日時スタンプへ自動置換する
+const BUILD_ID='1203-2229'; // deploy-gh.ps1 が本番反映時に日時スタンプへ自動置換する
 let _lastSrc='—';
 function setDiag(){var e=document.getElementById('setDiag');if(!e)return;
   e.textContent='診断: ビルド '+BUILD_ID+' ／ AI音声index 仏'+audioSet.size+'・男'+audioSetM.size+'・日'+audioSetJa.size+' ／ 直近の音源: '+_lastSrc;}
@@ -18797,7 +18800,7 @@ function renderLearn(){
     pb.onclick=()=>{speak(it.w,pb);hit();};
     const ex=c.querySelector('.exfr');ex.onclick=()=>{speak(it.ex,ex.querySelector('.ico'));hit();};
     delfAppendVariants(c,it,hit);
-    appendWordLinks(c,k);appendBookVocabSource(c,k);appendRecordedBookSources(c,k,it);appendLearnJapaneseToggle(c,k);
+    appendWordLinks(c,k);appendBookVocabSource(c,k);appendRecordedBookSources(c,k,it);appendPracticePreview(c,k,it);appendLearnJapaneseToggle(c,k);
     grid.appendChild(c);
   });
 }
@@ -18827,16 +18830,78 @@ function renderVerbs(){
   });
 }
 
+const PRACTICE_EXAMPLE_EXCLUSIONS={"goken375-375-016-010-s3":["delf|B1|une raison"],"goken375-375-016-011-s3":["delf|B1|une attention"],"goken375-375-016-012-s3":["delf|B1|le mal"],"goken375-375-032-004-s3":["delf|A1|chercher"],"goken375-375-033-005-s3":["delf|A1|la place"],"goken375-375-039-013-s3":["delf|A1|une carte"],"goken375-375-042-007-s4":["delf|A2|la rose"],"goken375-375-046-006-s3":["delf|A1|plus"],"goken375-375-047-004-s3":["delf|A1|si"],"goken375-375-049-009-s3":["delf|B2|le large"],"goken375-375-050-001-s3":["delf|B1|un droit"],"goken375-375-050-003-s3":["delf|A2|occupé"],"goken375-375-051-003-s3":["delf|A1|si"],"goken375-375-054-010-s3":["delf|A1|Comment ?"],"goken375-375-054-010-s4":["delf|A1|Comment ?"],"goken388-388-040-ex1":["delf|A2|patient"],"goken388-388-040-ex2":["delf|A2|patient"],"goken388-388-047-ex1":["delf|A1|pardon"],"goken388-388-072-ex1":["delf|A1|la place"],"goken388-388-079-ex1":["delf|A2|Action !","delf|B2|une action"],"goken388-388-082-ex1":["delf|A1|Attention !","delf|B1|une attention"],"goken388-388-140-ex1":["delf|A1|rose"],"goken388-388-148-ex1":["delf|A1|orange"],"goken388-388-195-ex1":["delf|A1|une tour"],"goken388-388-223-ex1":["delf|A1|son"],"goken388-388-279-ex1":["delf|B1|classe"],"goken388-388-295-ex1":["delf|B1|un poste"],"goken388-388-335-ex1":["freq|A1|Une seconde."],"goken388-388-412-ex1":["delf|B1|des frais"],"goken388-388-515-ex1":["delf|A2|un supporter"],"kuchi-19-05":["delf|A1|plus"],"kuchi-21-02":["delf|A1|plus"],"kuchi-21-04":["delf|A1|plus"],"kuchi-27-10":["delf|A1|plus"],"kuchi-19-03":["delf|A1|si"],"kuchi-26-04":["delf|A1|si"],"kuchi-20-03":["delf|A1|Comment ?"],"kuchi-50-01":["delf|A1|la place"],"kuchi-39-08":["delf|B1|le mal"],"kuchi-51-01":["delf|B1|le mal"],"kuchi-51-04":["delf|B1|le mal"],"kuchi-51-05":["delf|B1|le mal"],"kuchi-51-06":["delf|B1|le mal"],"kuchi-12-03":["delf|A1|chercher"],"kuchi-35-03":["delf|A1|chercher"],"kuchi-50-03":["delf|A1|chercher"]};
+let practiceExampleIndex=null;
+function practiceExamples(){
+  if(practiceExampleIndex)return practiceExampleIndex;
+  const byKey=new Map(),byId=new Map(),urls=new Set();
+  const add=(key,example)=>{
+    if((PRACTICE_EXAMPLE_EXCLUSIONS[example.id]||[]).includes(key))return;
+    if(!byKey.has(key))byKey.set(key,[]);
+    byKey.get(key).push(example);byId.set(example.id,example);urls.add(example.url);
+  };
+  for(const clip of RECORDED_AUDIO.clips){
+    if(clip.kind!=='example'||clip.audioOnly||!clip.fr?.trim()||!clip.ja?.trim()||!recordedForUrl(clip.url))continue;
+    const example={id:clip.id,fr:clip.fr,ja:clip.ja,url:clip.url,sourceId:clip.sourceId,title:recordedSourceTitle(clip)};
+    for(const key of clip.keys||[])add(key,example);
+  }
+  const bookItems=new Map(BOOK_DATA.lessons.flatMap(lesson=>lesson.items.map(item=>[item.id,item])));
+  for(const [key,ids] of BOOK_VOCAB){
+    for(const id of ids){
+      const item=bookItems.get(id);
+      if(!item?.fr?.trim()||!item?.ja?.trim()||!/^audio\/book-kuchi-fr\/clips\/\d{2}-\d{2}\.mp3$/.test(item.audioUrl||''))continue;
+      add(key,{id:'kuchi-'+item.id,fr:item.fr,ja:item.ja,url:item.audioUrl,sourceId:'kuchi',title:BOOK_DATA.title});
+    }
+  }
+  practiceExampleIndex={byKey,byId,urls};return practiceExampleIndex;
+}
+function practiceAudioURLs(){return [...practiceExamples().urls];}
+function practicePlan(item,key){
+  const meaningClip=recordedJapaneseMeaning(key,item.w,item.jp);
+  const preferred=bookVocabOnly?'kuchi':recordedVocabSource;
+  const order=[...new Set([preferred,meaningClip?.sourceId,'goken375','goken388','kuchi'].filter(Boolean))];
+  const candidates=practiceExamples().byKey.get(key)||[];
+  let example=null;
+  for(const source of order){example=candidates.find(clip=>clip.sourceId===source)||null;if(example)break;}
+  if(!example)example=candidates[0]||null;
+  return {key,w:item.w,jp:meaningClip?.text||item.jp,meaningContext:meaningClip?{key,word:item.w,meaning:item.jp}:null,example,ex:example?.fr||item.ex||'',exjp:example?.ja||item.exjp||''};
+}
+async function playPracticeStep(text,lang,context,example,isCurrent=()=>true){
+  if(!example)return speakLang(text,lang,isCurrent,context);
+  const known=practiceExamples().byId.get(example.id);
+  if(lang!=='fr'||!known||known.url!==example.url||known.fr!==text)return false;
+  const request=tapSpeakRequest,callerIsCurrent=isCurrent;
+  isCurrent=()=>request===tapSpeakRequest&&callerIsCurrent();
+  if(!isCurrent())return 'cancel';
+  if(synth)synth.cancel();
+  const playback=playUrl(known.url,'fr',null);
+  _lastSrc='書籍の原音声 · '+known.title;setDiag();setMedia(known.fr,known.title+' · 原音声');
+  const result=await playback;
+  // A selected publisher example must never silently become an AI rendition.
+  return isCurrent()?result:'cancel';
+}
+function appendPracticePreview(card,key,item){
+  const plan=practicePlan(item,key);card._practicePlan=plan;
+  if(!plan.example&&!plan.meaningContext)return;
+  const details=document.createElement('details');details.className='practice-preview';
+  const summary=document.createElement('summary');summary.textContent='連続再生の内容';details.appendChild(summary);
+  const jp=document.createElement('p');jp.className='practice-jp bookwordjp';jp.lang='ja';jp.textContent=plan.jp;details.appendChild(jp);
+  if(plan.ex){
+    const ex=document.createElement('p');ex.className='practice-ex';ex.lang='fr';ex.textContent=plan.ex;
+    const exjp=document.createElement('p');exjp.className='practice-exjp bookwordjp';exjp.lang='ja';exjp.textContent=plan.exjp;
+    const source=document.createElement('p');source.className='practice-source recorded-caption';source.textContent=plan.example?'例文の原音声：'+plan.example.title:'例文：アプリ独自';
+    details.append(ex,exjp,source);
+  }else{
+    const note=document.createElement('p');note.className='practice-source recorded-caption';note.textContent='例文はありません。';details.appendChild(note);
+  }
+  const status=document.createElement('p');status.className='practice-status recorded-caption';status.setAttribute('role','status');details.appendChild(status);
+  card.insertBefore(details,card.querySelector('.cardfoot'));
+}
+
+
 /* ---------- LEARN continuous play ---------- */
 const lpBtn=document.getElementById('lpBtn'), lpLoop=document.getElementById('lpLoop'), lpEx=document.getElementById('lpEx'), learnplayEl=document.getElementById('learnplay');
-let lpToken=0, lpPlaying=false,lpMeaningDisplay=null;
-function lpRestoreMeaning(){if(lpMeaningDisplay){lpMeaningDisplay.node.textContent=lpMeaningDisplay.text;lpMeaningDisplay=null;}}
-function lpMeaningContext(it,cardEl){
-  const context={key:keyOf(it),word:it.w,meaning:it.jp};
-  const clip=recordedMeaningForPlayback(it.jp,'ja',context),node=cardEl?.querySelector('.jp');
-  if(clip&&node){lpRestoreMeaning();lpMeaningDisplay={node,text:node.textContent};node.textContent=clip.text;context.onFallback=lpRestoreMeaning;}
-  return context;
-}
+let lpToken=0, lpPlaying=false;
 async function lpPlay(){
   if(searchQ||isVerb())return;
   const arr=filtered();if(!arr.length)return;
@@ -18846,27 +18911,30 @@ async function lpPlay(){
     if(token!==lpToken)return;
     if(i>=arr.length){if(lpLoop.checked){i=0;}else break;}
     const o=arr[i], cardEl=grid.children[i], it=o.it;
+    const plan=cardEl?._practicePlan||practicePlan(it,keyOf(it));
+    const preview=cardEl?.querySelector('.practice-preview');if(preview)preview.open=true;
+    const status=preview?.querySelector('.practice-status');if(status)status.textContent='';
     document.querySelectorAll('.card.playing').forEach(x=>x.classList.remove('playing'));
     if(cardEl){cardEl.classList.add('playing');cardEl.scrollIntoView({block:'center',behavior:'smooth'});}
     bump(keyOf(it));
     // 再生順：仏語 → 日本語 → 仏語 →（例文）仏語例文 → 日本語例文 → 仏語例文
-    const steps=[[it.w,'fr'],[it.jp,'ja','meaning'],[it.w,'fr']];
-    if(lpEx.checked&&it.ex){steps.push([it.ex,'fr']);if(it.exjp)steps.push([it.exjp,'ja']);steps.push([it.ex,'fr']);}
+    const steps=[[it.w,'fr'],[plan.jp,'ja',plan.meaningContext],[it.w,'fr']];
+    if(lpEx.checked&&plan.ex){steps.push([plan.ex,'fr',null,plan.example]);if(plan.exjp)steps.push([plan.exjp,'ja']);steps.push([plan.ex,'fr',null,plan.example]);}
     for(let rep=0;rep<itemRepeat;rep++){
       for(let si=0;si<steps.length;si++){
         if(token!==lpToken)return;
-        const context=steps[si][2]==='meaning'?lpMeaningContext(it,cardEl):null;
-        await speakLang(steps[si][0],steps[si][1],()=>token===lpToken,context);
+        const result=await playPracticeStep(steps[si][0],steps[si][1],steps[si][2]||null,steps[si][3]||null,()=>token===lpToken);
+        if(result===false&&steps[si][3]&&status)status.textContent='例文の原音声を再生できませんでした。';
         if(token!==lpToken)return;
         const last=(rep===itemRepeat-1&&si===steps.length-1);
         await playGap(last?gapMs():gapInnerMs()); // 無音再生で間隔を埋める（ロック中も進む）
       }
     }
-    lpRestoreMeaning();i++;
+    i++;
   }
   lpStop();
 }
-function lpStop(){lpToken++;lpPlaying=false;lpRestoreMeaning();audioStop();kaStop();if(synth)synth.cancel();if(lpBtn)lpBtn.innerHTML='<svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg> 連続再生';document.querySelectorAll('.card.playing').forEach(x=>x.classList.remove('playing'));}
+function lpStop(){lpToken++;lpPlaying=false;audioStop();kaStop();if(synth)synth.cancel();if(lpBtn)lpBtn.innerHTML='<svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg> 連続再生';document.querySelectorAll('.card.playing').forEach(x=>x.classList.remove('playing'));}
 lpBtn.onclick=()=>{if(lpPlaying)lpStop();else lpPlay();};
 
 /* ---------- GLOBAL SEARCH ---------- */
@@ -18916,7 +18984,7 @@ function renderGlobalSearch(){
     c.querySelector('[data-j]').onclick=()=>jumpTo(r.cid,r.tk,it.w);
     c.querySelectorAll('[data-m]').forEach(b=>b.onclick=()=>{setMark(k,b.dataset.m);buildFilter();renderLearn();});
     delfAppendVariants(c,it);
-    appendWordLinks(c,k);appendBookVocabSource(c,k);appendRecordedBookSources(c,k,it);appendLearnJapaneseToggle(c,k);
+    appendWordLinks(c,k);appendBookVocabSource(c,k);appendRecordedBookSources(c,k,it);appendPracticePreview(c,k,it);appendLearnJapaneseToggle(c,k);
     grid.appendChild(c);
   });
 }
@@ -19093,31 +19161,32 @@ function hfBuild(){
     const t=verbTense==='all'?'pres':verbTense;
     hfList=filtered().map(o=>({w:o.it[t].join(', '),ipa:o.it.ipa,jp:o.it.inf+'（'+tenseName(t)+'）'+o.it.jp,ex:'',k:'verb|'+o.it.inf+'|'+t}));
   }else{
-    hfList=filtered().map(o=>({w:o.it.w,ipa:o.it.ipa||'',jp:o.it.jp,ex:o.it.ex,exjp:o.it.exjp,k:keyOf(o.it),tk:(multiSel.length>1?(o.it._ft||o.it._tk):null)}));
+    hfList=filtered().map(o=>{const key=keyOf(o.it),plan=practicePlan(o.it,key);return {w:o.it.w,ipa:o.it.ipa||'',jp:plan.jp,ex:plan.ex,exjp:plan.exjp,meaningContext:plan.meaningContext,exampleClip:plan.example,k:key,tk:(multiSel.length>1?(o.it._ft||o.it._tk):null)};});
   }
   hfIdx=0;hfShow();hfPresetUI();
 }
 function hfPresetUI(){document.querySelectorAll('[data-hp]').forEach(b=>b.classList.toggle('active',viewMode===b.dataset.hp));}
 function hfShow(){
-  const hfexjpEl=document.getElementById('hfexjp');
-  if(!hfList.length){hffr.textContent='—';hffripa.textContent='';hfjp.textContent='項目がありません';hfex.textContent='';hfexjpEl.textContent='';hfidxEl.textContent='';return;}
+  const hfexjpEl=document.getElementById('hfexjp'),sourceEl=document.getElementById('hfExampleSource');
+  if(!hfList.length){hffr.textContent='—';hffripa.textContent='';hfjp.textContent='項目がありません';hfex.textContent='';hfexjpEl.textContent='';sourceEl.textContent='';hfidxEl.textContent='';return;}
   const it=hfList[hfIdx];
   hffr.textContent=it.w;hffripa.textContent=it.ipa||'';hfjp.textContent=it.jp;
   hfex.textContent=(hfexchk.checked&&it.ex)?it.ex:'';
   hfexjpEl.textContent=(hfexchk.checked&&it.exjp)?it.exjp:'';
+  sourceEl.textContent=hfexchk.checked?(it.exampleClip?'例文の原音声：'+it.exampleClip.title:(it.ex?'例文：アプリ独自':'例文はありません。')):'';
   hfidxEl.textContent=(hfIdx+1)+' / '+hfList.length+(vocabRankLabel(it.k)?'　｜ '+vocabRankLabel(it.k):'')+(it.tk?'　｜ '+it.tk:'')+(rangeSel!=='all'?'　[区間 '+rangeLabel()+']':'');
   hfMarkUI();
 }
 function hfMarkUI(){const it=hfList[hfIdx];const m=it?markOf(it.k):'';document.querySelectorAll('[data-hm]').forEach(b=>b.classList.toggle('on',b.dataset.hm===m));}
 function hfSteps(it){
-  const quick=hfPace==='quick',meaning={key:it.k,word:it.w,meaning:it.jp};
+  const quick=hfPace==='quick',meaning=it.meaningContext||null;
   if(hfDir==='jp2fr'){
     const steps=[['日本語',it.jp,'ja',meaning],['仏語',it.w,'fr']];
-    if(!quick&&hfExamples&&it.ex){if(it.exjp)steps.push(['例文(日)',it.exjp,'ja']);steps.push(['例文(仏)',it.ex,'fr']);}
+    if(!quick&&hfExamples&&it.ex){if(it.exjp)steps.push(['例文(日)',it.exjp,'ja']);steps.push(['例文(仏)',it.ex,'fr',null,it.exampleClip]);}
     return steps;
   }
   const steps=[['仏語',it.w,'fr'],['日本語',it.jp,'ja',meaning]];
-  if(!quick){steps.push(['仏語',it.w,'fr']);if(hfExamples&&it.ex){steps.push(['例文(仏)',it.ex,'fr']);if(it.exjp)steps.push(['例文(日)',it.exjp,'ja']);steps.push(['例文(仏)',it.ex,'fr']);}}
+  if(!quick){steps.push(['仏語',it.w,'fr']);if(hfExamples&&it.ex){steps.push(['例文(仏)',it.ex,'fr',null,it.exampleClip]);if(it.exjp)steps.push(['例文(日)',it.exjp,'ja']);steps.push(['例文(仏)',it.ex,'fr',null,it.exampleClip]);}}
   return steps;
 }
 function hfPaceUI(){
@@ -19145,13 +19214,10 @@ async function hfPlay(){
       for(let si=0;si<steps.length;si++){
         if(token!==hfToken)return;
         hfstage.textContent=steps[si][0]+(repeats>1?'　('+(rep+1)+'/'+repeats+')':'');
-        let context=steps[si][3]||null;
-        const meaningClip=recordedMeaningForPlayback(steps[si][1],steps[si][2],context);
-        if(meaningClip){
-          hfjp.textContent=meaningClip.text;hfstage.textContent='日本語 · 原音声'+(repeats>1?'　('+(rep+1)+'/'+repeats+')':'');
-          context={...context,onFallback:()=>{hfjp.textContent=it.jp;hfstage.textContent=steps[si][0]+(repeats>1?'　('+(rep+1)+'/'+repeats+')':'');}};
-        }
-        await speakLang(steps[si][1],steps[si][2],()=>token===hfToken,context);
+        const context=steps[si][3]||null,example=steps[si][4]||null;
+        if(example||recordedMeaningForPlayback(steps[si][1],steps[si][2],context))hfstage.textContent+=' · 原音声';
+        const result=await playPracticeStep(steps[si][1],steps[si][2],context,example,()=>token===hfToken);
+        if(result===false&&example)hfstage.textContent='例文の原音声を再生できませんでした。';
         if(token!==hfToken)return;
         const last=(rep===repeats-1&&si===steps.length-1);
         await playGap(quick?200:(last?gapMs():gapInnerMs())); // 無音クリップで再生セッションを維持
@@ -19162,10 +19228,9 @@ async function hfPlay(){
     if(hfIdx>=hfList.length&&hfloop.checked)hfIdx=0;
   }
   hfPlaying=false;kaStop();hfplayBtn.innerHTML=SVG_PLAY;hfstage.textContent='✓ 完了';
-  if(hfList[Math.min(hfIdx,hfList.length-1)])hfjp.textContent=hfList[Math.min(hfIdx,hfList.length-1)].jp;
   if(hfIdx>=hfList.length)hfIdx=hfList.length-1;
 }
-function hfStop(){hfToken++;hfPlaying=false;if(hfList[hfIdx])hfjp.textContent=hfList[hfIdx].jp;audioStop();kaStop();if(synth)synth.cancel();hfplayBtn.innerHTML=SVG_PLAY;hfstage.textContent='';}
+function hfStop(){hfToken++;hfPlaying=false;audioStop();kaStop();if(synth)synth.cancel();hfplayBtn.innerHTML=SVG_PLAY;hfstage.textContent='';}
 hfplayBtn.onclick=()=>{if(hfPlaying)hfStop();else hfPlay();};
 function hfDirUI(){
   const lbl=document.getElementById('hfDirLbl');if(lbl)lbl.textContent=(hfDir==='jp2fr'?'日→仏':'仏→日');
@@ -20977,7 +21042,7 @@ async function downloadAllAudio(){
     {set:useM?audioSetM:audioSet,idx:useM?'audio/index_m.json':'audio/index.json',pre:useM?'audio/m/':'audio/'},
     {set:audioSetJa,idx:'audio/index_ja.json',pre:'audio/ja/'}
   ];
-  const urls=new Set(recordedAudioURLs());let missingIndexes=0;
+  const urls=new Set([...recordedAudioURLs(),...practiceAudioURLs()]);let missingIndexes=0;
   for(const g of groups){
     if(!g.set.size){try{const response=await fetch(g.idx,{cache:'no-cache'});if(!response.ok)throw Error('audio index');const values=await response.json();if(!Array.isArray(values))throw Error('audio index');values.forEach(h=>{if(typeof h==='string'&&/^[a-f0-9]{16}$/.test(h))g.set.add(h);});if(!g.set.size)throw Error('empty audio index');}catch(e){missingIndexes++;}}
     g.set.forEach(h=>urls.add(g.pre+h+'.mp3'));
