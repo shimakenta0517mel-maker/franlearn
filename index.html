@@ -569,6 +569,16 @@
   .gbtn.perfect{background:linear-gradient(135deg,#23778b,#125165)}
   button.ansex.test-example{display:block;width:100%;border:0;background:none;padding:0;text-align:left;color:inherit;font:inherit;font-size:14px;line-height:1.55;border-radius:4px}
   button.ansex.test-example:focus-visible{outline:2px solid var(--bleu);outline-offset:4px}
+  .test-word{appearance:none;-webkit-appearance:none;border:0;background:none;padding:4px 0;min-height:44px;max-width:100%;line-height:inherit;overflow-wrap:anywhere;cursor:pointer}
+  .test-word:hover{text-decoration:underline;text-underline-offset:4px}
+  .test-word:focus-visible,.test-example-copy:focus-visible{outline:2px solid var(--bleu);outline-offset:3px}
+  .test-example-row{display:flex;align-items:flex-start;gap:8px;margin-top:10px}
+  .test-example-row[hidden]{display:none}
+  .test-example-row button.test-example{flex:1;min-width:0;width:auto;margin-top:0;overflow-wrap:anywhere}
+  .test-example-copy{flex:0 0 auto;min-height:44px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink);font:inherit;font-size:11px;font-weight:600;white-space:nowrap;cursor:pointer}
+  .test-example-copy:disabled{opacity:.6;cursor:wait}
+  .test-copy-status{display:block;color:var(--muted);font-size:11px}
+  .test-copy-status:not(:empty){margin-top:4px}
   .test-example-source{display:block;margin-top:6px;font-size:10.5px;color:var(--muted)}
   .test-example-status{margin:4px 0 0;font-size:11px;color:var(--muted);min-height:1.4em}
   .gbtn{border:none;border-radius:11px;padding:9px 3px 8px;font-size:13.5px;font-weight:700;cursor:pointer;color:#fff;
@@ -18569,7 +18579,7 @@ function _silentWav(sec){
 function kaStart(){try{if(!_ka){_ka=new Audio(_silentWav(0.5));_ka.loop=true;_ka.volume=0.001;_ka.preload='auto';}if(_ka.paused){const p=_ka.play();if(p&&p.catch)p.catch(()=>{});}}catch(e){}}
 function kaStop(){try{if(_ka)_ka.pause();}catch(e){}}
 // 実機切り分け用の診断（ビルド識別／indexロード状況／直近に実際に鳴った音源）
-const BUILD_ID='1205-2106'; // deploy-gh.ps1 が本番反映時に日時スタンプへ自動置換する
+const BUILD_ID='1205-2132'; // deploy-gh.ps1 が本番反映時に日時スタンプへ自動置換する
 let _lastSrc='—';
 function setDiag(){var e=document.getElementById('setDiag');if(!e)return;
   e.textContent='診断: ビルド '+BUILD_ID+' ／ AI音声index 仏'+audioSet.size+'・男'+audioSetM.size+'・日'+audioSetJa.size+' ／ 直近の音源: '+_lastSrc;}
@@ -19592,7 +19602,7 @@ document.addEventListener('keydown',e=>{
     if(/^Digit[1-4]$/.test(e.code)){e.preventDefault();gradeCard(Number(e.code.slice(5))-1);return;}
     if(e.code==='ArrowLeft'){e.preventDefault();gradeCard(0);}        // もう一度
     else if(e.code==='ArrowRight'){e.preventDefault();gradeCard(2);}  // できた
-    else if(e.code==='Space'){e.preventDefault();const b=document.getElementById('bp');if(b)b.click();}
+    else if(e.code==='Space'){e.preventDefault();const b=cardArea.querySelector('.test-word');if(b)b.click();}
   }
 });
 
@@ -20003,6 +20013,26 @@ function playTestWord(it,token){
   if(plan?.wordTexts?.length&&(plan.wordClips?.some(Boolean)||plan.wordTexts.length!==1||plan.wordTexts[0]!==it.w)){playCardWords(plan.wordTexts,null,plan.wordClips,()=>testCardCurrent(it,token));return;}
   speak(it.w);
 }
+function wireTestWord(it,token){
+  const front=cardArea.querySelector('.front[lang="fr"]');
+  if(!front)return;
+  const button=document.createElement('button');
+  button.type='button';button.className=front.className+' test-word';button.lang='fr';
+  button.textContent=front.textContent;button.setAttribute('aria-label','単語の音声を再生：'+button.textContent);
+  button.title='単語の音声を再生';
+  button.onclick=e=>{e.stopPropagation();if(button.isConnected&&cardArea.contains(button))playTestWord(it,token);};
+  front.replaceWith(button);
+}
+async function copyTestExample(it,button,status,token){
+  const isCurrent=()=>testCardCurrent(it,token)&&flipped&&button.isConnected&&cardArea.contains(button);
+  if(!isCurrent()||button.disabled||!it.ex)return;
+  const text=it.ex;button.disabled=true;status.textContent='';let copied=false;
+  try{
+    try{if(navigator.clipboard?.writeText){await navigator.clipboard.writeText(text);copied=true;}}catch(_){}
+    if(!copied&&isCurrent()){try{copied=bookCopyFallback(text);}catch(_){}}
+    if(isCurrent())status.textContent=copied?'例文をコピーしました。':'コピーできませんでした。例文を長押ししてコピーしてください。';
+  }finally{if(isCurrent())button.disabled=false;}
+}
 function queueTestWord(it,delay){
   const token=testRenderToken,request=tapSpeakRequest;
   clearTimeout(testAudioTimer);
@@ -20147,6 +20177,7 @@ function renderTest(){
           }
         };
       });
+      wireTestWord(it,renderToken);
       queueTestWord(it,250);
       return;
     }
@@ -20155,18 +20186,22 @@ function renderTest(){
     else{const front=dir==='fr2jp'?it.w:it.jp, cls=dir==='fr2jp'?'front':'front jp';inner='<div class="'+cls+'"'+(dir==='fr2jp'?' lang="fr"':'')+'>'+front+'</div>'+(dir==='fr2jp'&&it.ipa?'<div class="frontipa">'+it.ipa+'</div>':'');}
     cardArea.innerHTML='<div class="flash" id="flash"><span class="tag">'+TG+'</span><span class="tag pos">'+it.pos+'</span><span class="tag cnt2">'+I_EYE+cOf(it.k)+(eOf(it.k)?' '+I_LOOP+eOf(it.k):'')+'</span>'+inner+'<div class="flipnote">タップで答え</div></div><button class="flipbtn" id="flipbtn">答えを見る</button>';
     document.getElementById('flash').onclick=document.getElementById('flipbtn').onclick=()=>{if(testCardCurrent(it,renderToken))doFlip();};
+    wireTestWord(it,renderToken);
     if(dir==='fr2jp')queueTestWord(it,250);
   }else{
     const GR=[['0','もう一度','1'],['1','難しい','2'],['2','できた','3'],['3','簡単','4']];
     const gradeBtns=GR.map(([g,lbl,kc])=>'<button class="gbtn" data-g="'+g+'">'+lbl+'<span class="iv">'+srsLabel(it.k,Number(g))+'</span><span class="kc">'+kc+'</span></button>').join('')+'<button type="button" class="gbtn perfect" id="testPerfect" title="完璧として通常の学習・出題から外す">完璧<span class="iv">学習済み</span><span class="kc">5</span></button>';
-    cardArea.innerHTML='<div class="flash revealed"><span class="tag">'+TG+'</span><span class="tag pos">'+it.pos+'</span><div class="front" lang="fr">'+it.w+'</div>'+(it.ipa?'<div class="frontipa">'+it.ipa+'</div>':'')+'<div class="answer"><div class="ansmain">'+it.jp+'</div><button type="button" class="ansex test-example" lang="fr" aria-label="例文を再生" aria-pressed="false"></button><div class="ansexjp"></div><span class="test-example-source"></span><p class="test-example-status" role="status" aria-live="polite"></p><button class="bigplay" id="bp">'+SPKSM+' 再生</button></div></div><div class="grade4">'+gradeBtns+'</div><div class="swipehint">キー 1〜4で採点・5で完璧／スワイプ（← もう一度 ｜ できた →）</div>';
+    cardArea.innerHTML='<div class="flash revealed"><span class="tag">'+TG+'</span><span class="tag pos">'+it.pos+'</span><div class="front" lang="fr">'+it.w+'</div>'+(it.ipa?'<div class="frontipa">'+it.ipa+'</div>':'')+'<div class="answer"><div class="ansmain">'+it.jp+'</div><div class="test-example-row"><button type="button" class="ansex test-example" lang="fr" aria-label="例文を再生" aria-pressed="false"></button><button type="button" class="test-example-copy" aria-label="フランス語の例文を全文コピー">コピー</button></div><span class="test-copy-status" role="status" aria-live="polite" aria-atomic="true"></span><div class="ansexjp"></div><span class="test-example-source"></span><p class="test-example-status" role="status" aria-live="polite"></p></div></div><div class="grade4">'+gradeBtns+'</div><div class="swipehint">キー 1〜4で採点・5で完璧／スワイプ（← もう一度 ｜ できた →）</div>';
     appendWordLinks(cardArea.querySelector('.flash.revealed'),it.k);
-    document.getElementById('bp').onclick=()=>playTestWord(it,renderToken);
+    wireTestWord(it,renderToken);
     const exampleButton=cardArea.querySelector('.test-example'),exampleJP=cardArea.querySelector('.ansexjp'),exampleSource=cardArea.querySelector('.test-example-source'),exampleStatus=cardArea.querySelector('.test-example-status');
     exampleButton.textContent=it.ex||'';exampleJP.textContent=it.exjp||'';
     exampleSource.textContent=it.ex?(it._practicePlan?.example?'例文の原音声：'+it._practicePlan.example.title:'例文：アプリ独自 · AI音声'):'';
     exampleButton.hidden=exampleJP.hidden=exampleSource.hidden=exampleStatus.hidden=!it.ex;
     exampleButton.onclick=()=>playTestExample(it,exampleButton,exampleStatus,renderToken);
+    const exampleRow=cardArea.querySelector('.test-example-row'),copyButton=cardArea.querySelector('.test-example-copy'),copyStatus=cardArea.querySelector('.test-copy-status');
+    exampleRow.hidden=copyButton.hidden=copyStatus.hidden=!it.ex;
+    copyButton.onclick=e=>{e.stopPropagation();copyTestExample(it,copyButton,copyStatus,renderToken);};
     cardArea.querySelectorAll('.gbtn[data-g]').forEach(b=>b.onclick=()=>gradeCard(Number(b.dataset.g),it,renderToken));
     document.getElementById('testPerfect').onclick=()=>perfectCard(it,renderToken);
   }
