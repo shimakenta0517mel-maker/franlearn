@@ -17833,7 +17833,7 @@ function _silentWav(sec){
 function kaStart(){try{if(!_ka){_ka=new Audio(_silentWav(0.5));_ka.loop=true;_ka.volume=0.001;_ka.preload='auto';}if(_ka.paused){const p=_ka.play();if(p&&p.catch)p.catch(()=>{});}}catch(e){}}
 function kaStop(){try{if(_ka)_ka.pause();}catch(e){}}
 // 実機切り分け用の診断（ビルド識別／indexロード状況／直近に実際に鳴った音源）
-const BUILD_ID='1205-0856'; // deploy-gh.ps1 が本番反映時に日時スタンプへ自動置換する
+const BUILD_ID='1205-0858'; // deploy-gh.ps1 が本番反映時に日時スタンプへ自動置換する
 let _lastSrc='—';
 function setDiag(){var e=document.getElementById('setDiag');if(!e)return;
   e.textContent='診断: ビルド '+BUILD_ID+' ／ AI音声index 仏'+audioSet.size+'・男'+audioSetM.size+'・日'+audioSetJa.size+' ／ 直近の音源: '+_lastSrc;}
@@ -18316,7 +18316,7 @@ function chooseVocabSource(source){
   hfStop();lpStop();todayMode=false;cat='delf';
   vocabSources=source==='all'?[]:normalizeVocabSources(vocabSources.includes(source)?vocabSources.filter(id=>id!==source):[...vocabSources,source]);
   multiSel=vocabSources.length?Object.keys(VOCAB_FREQUENCY_TABS):[];current=Object.keys(VOCAB_FREQUENCY_TABS)[0];
-  posFilter='all';rangeSel='all';wordLinksOnly=false;viewMode='all';resetSearch();
+  posFilter='all';rangeSel='all';wordLinksOnly=false;resetSearch();
   setMode(nextMode);buildTabs();buildFilter();saveNav();
   const id=source==='all'?'bookVocabAll':source==='kuchi'?'bookVocabOnly':'vocabSource-'+source;
   document.getElementById(id).focus({preventScroll:true});
