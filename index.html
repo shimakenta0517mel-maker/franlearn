@@ -565,7 +565,12 @@
   .dlp-bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,#2bb56a,#43c97e);transition:width .25s}
   body.dark .dlprogress{background:#26304a}
   /* ===== Anki-style 4-grade buttons ===== */
-  .grade4{display:grid;grid-template-columns:repeat(4,1fr);gap:7px;max-width:540px;margin:0 auto}
+  .grade4{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:7px;max-width:640px;margin:0 auto}
+  .gbtn.perfect{background:linear-gradient(135deg,#23778b,#125165)}
+  button.ansex.test-example{display:block;width:100%;border:0;background:none;padding:0;text-align:left;color:inherit;font:inherit;font-size:14px;line-height:1.55;border-radius:4px}
+  button.ansex.test-example:focus-visible{outline:2px solid var(--bleu);outline-offset:4px}
+  .test-example-source{display:block;margin-top:6px;font-size:10.5px;color:var(--muted)}
+  .test-example-status{margin:4px 0 0;font-size:11px;color:var(--muted);min-height:1.4em}
   .gbtn{border:none;border-radius:11px;padding:9px 3px 8px;font-size:13.5px;font-weight:700;cursor:pointer;color:#fff;
     display:flex;flex-direction:column;align-items:center;gap:3px;line-height:1.1;box-shadow:0 3px 9px rgba(0,0,0,.16);transition:transform .1s,filter .12s,box-shadow .12s}
   .gbtn .iv{font-size:10.5px;font-weight:600;opacity:.92}
@@ -885,7 +890,7 @@
   <div class="voicewarn" id="voicewarn"></div>
 </header>
 
-<div class="barrow hide" id="bookVocabBar" aria-label="単語の教材"><span class="barlabel">教材</span><button type="button" class="chip active" id="bookVocabAll" aria-pressed="true">すべて</button><button type="button" class="chip" id="bookVocabOnly" aria-pressed="false">口が覚えるフランス語 <span class="n" id="bookVocabCount"></span></button><button type="button" class="chip" id="vocabSource-goken428" aria-pressed="false" title="厳選 フランス語日常単語">日常単語 <span class="n" id="vocabSourceCount-goken428"></span></button><button type="button" class="chip" id="vocabSource-goken388" aria-pressed="false" title="［日常頻出順］中学レベルの英単語をフランス語単語へ橋渡しする">橋渡し単語 <span class="n" id="vocabSourceCount-goken388"></span></button></div>
+<div class="barrow hide" id="bookVocabBar" aria-label="単語の教材（複数選択可）"><span class="barlabel">教材（複数可）</span><button type="button" class="chip active" id="bookVocabAll" aria-pressed="true">すべて</button><button type="button" class="chip" id="bookVocabOnly" aria-pressed="false">口が覚えるフランス語 <span class="n" id="bookVocabCount"></span></button><button type="button" class="chip" id="vocabSource-goken428" aria-pressed="false" title="厳選 フランス語日常単語">日常単語 <span class="n" id="vocabSourceCount-goken428"></span></button><button type="button" class="chip" id="vocabSource-goken388" aria-pressed="false" title="［日常頻出順］中学レベルの英単語をフランス語単語へ橋渡しする">橋渡し単語 <span class="n" id="vocabSourceCount-goken388"></span></button></div>
 <div class="tabs" id="tabs"></div>
 <div id="vocabFrequencyInfo" class="hide" style="max-width:980px;margin:0 auto 9px;padding:0 14px;color:var(--muted);font-size:11px;line-height:1.7">
   <strong>学習優先ランキング（目安）</strong><div>日常の基礎語・使い回せる表現から、先に覚えたい順に。「おすすめ」はこの並び順に統合しました。</div>
@@ -17637,13 +17642,13 @@ let recordedAudioIndex=null;
 function recordedKey(text){return String(text||'').normalize('NFC').replace(/[’‘]/g,"'").replace(/\s+/gu,' ').trim().toLocaleLowerCase('fr').replace(/[.!?…]+$/u,'').trim();}
 function recordedIndex(){
   if(recordedAudioIndex)return recordedAudioIndex;
-  const index={text:new Map(),url:new Map(),key:new Map(),word:new Map(),japaneseKey:new Map()};
+  const index={text:new Map(),textAll:new Map(),url:new Map(),key:new Map(),word:new Map(),japaneseKey:new Map()};
   const add=(map,key,clip)=>{if(!key)return;if(!map.has(key))map.set(key,[]);map.get(key).push(clip);};
   for(const clip of RECORDED_AUDIO.clips){
     const source=RECORDED_AUDIO.sources[clip.sourceId];
     if(!source?.title||!['word','example'].includes(clip.kind)||typeof clip.fr!=='string'||(!recordedKey(clip.fr)&&!(clip.audioOnly===true&&clip.kind==='example'))||typeof clip.url!=='string'||!/^audio\/recorded\/[a-z][a-z0-9_-]*\/[A-Za-z0-9][A-Za-z0-9_.-]*\.mp3$/.test(clip.url)||!clip.url.startsWith('audio/recorded/'+clip.sourceId+'/')||clip.url.includes('..'))continue;
     const key=recordedKey(clip.fr);
-    if(key&&!clip.audioOnly&&!clip.contextOnly&&!index.text.has(key))index.text.set(key,clip);
+    if(key&&!clip.audioOnly&&!clip.contextOnly){add(index.textAll,key,clip);if(!index.text.has(key))index.text.set(key,clip);}
     index.url.set(clip.url,clip);
     if(Array.isArray(clip.keys))for(const itemKey of clip.keys)if(typeof itemKey==='string')add(index.key,itemKey,clip);
     add(index.word,recordedKey(clip.word||(clip.kind==='word'?clip.fr:'')),clip);
@@ -17657,7 +17662,7 @@ function recordedIndex(){
   }
   recordedAudioIndex=index;return index;
 }
-function recordedFor(text){return recordedIndex().text.get(recordedKey(text))||null;}
+function recordedFor(text){const index=recordedIndex(),key=recordedKey(text);return (index.textAll.get(key)||[]).find(clip=>vocabSourceSelected(clip.sourceId))||index.text.get(key)||null;}
 function recordedForUrl(url){return recordedIndex().url.get(url)||null;}
 function recordedSourceTitle(clip){return RECORDED_AUDIO.sources[clip.sourceId]?.title||'書籍';}
 function recordedAudioURLs(){return [...recordedIndex().url.keys()];}
@@ -17666,10 +17671,11 @@ function recordedForCard(key,word){
   return [...(index.key.get(key)||[]),...(index.word.get(recordedKey(word))||[])].filter(clip=>{if(seen.has(clip.url))return false;seen.add(clip.url);return true;});
 }
 function recordedJapaneseForCard(key){return recordedIndex().japaneseKey.get(key)||[];}
-function recordedJapaneseMeaning(key,word,meaning,source=''){
+function recordedJapaneseMeaning(key,word,meaning,sources=selectedVocabSources()){
   if(typeof key!=='string'||typeof word!=='string'||typeof meaning!=='string')return null;
   const candidates=recordedJapaneseForCard(key).filter(clip=>!clip.audioOnly&&Array.isArray(clip.bindings)&&clip.bindings.some(binding=>binding.key===key&&binding.word===word&&binding.meaning===meaning));
-  return candidates.find(clip=>clip.sourceId===source)||candidates[0]||null;
+  const preferred=Array.isArray(sources)?sources:typeof sources==='string'?[sources]:[];
+  return candidates.find(clip=>preferred.includes(clip.sourceId))||candidates[0]||null;
 }
 function recordedMeaningForPlayback(text,lang,context){
   if(ttsMode!=='native'||lang!=='ja'||!context)return null;
@@ -17827,7 +17833,7 @@ function _silentWav(sec){
 function kaStart(){try{if(!_ka){_ka=new Audio(_silentWav(0.5));_ka.loop=true;_ka.volume=0.001;_ka.preload='auto';}if(_ka.paused){const p=_ka.play();if(p&&p.catch)p.catch(()=>{});}}catch(e){}}
 function kaStop(){try{if(_ka)_ka.pause();}catch(e){}}
 // 実機切り分け用の診断（ビルド識別／indexロード状況／直近に実際に鳴った音源）
-const BUILD_ID='1204-2215'; // deploy-gh.ps1 が本番反映時に日時スタンプへ自動置換する
+const BUILD_ID='1205-0856'; // deploy-gh.ps1 が本番反映時に日時スタンプへ自動置換する
 let _lastSrc='—';
 function setDiag(){var e=document.getElementById('setDiag');if(!e)return;
   e.textContent='診断: ビルド '+BUILD_ID+' ／ AI音声index 仏'+audioSet.size+'・男'+audioSetM.size+'・日'+audioSetJa.size+' ／ 直近の音源: '+_lastSrc;}
@@ -18169,10 +18175,10 @@ function appendWordLinks(card,key){
 /*===WORD_LINKS_END===*/
 
 /* ---------- state ---------- */
-let mode='learn', cat='delf', current=null, posFilter='all', rangeSel='all', wordLinksOnly=false, bookVocabOnly=false, recordedVocabSource='', verbTense='pres', viewMode='visible', searchQ='';
+let mode='learn', cat='delf', current=null, posFilter='all', rangeSel='all', wordLinksOnly=false, vocabSources=[], verbTense='pres', viewMode='visible', searchQ='';
 let multiSel=[]; // 複数選択出題: 同一デッキ内で選んだタブ群(2件以上で有効)。タブ/デッキ切替で解除
 // 前回の位置（デッキ/タブ/モード）を保存し、次回起動時に続きから開けるように
-function saveNav(){try{if(!todayMode&&!searchQ)sv('fl_nav',{m:mode,c:cat,t:current,ms:(multiSel.length>1?multiSel:undefined),bv:cat==='delf'&&bookVocabOnly,vs:cat==='delf'&&recordedVocabSource||undefined,vo:cat==='delf'?'learning-v1':undefined});if(typeof updateTitle==='function')updateTitle();}catch(e){}}
+function saveNav(){try{if(!todayMode&&!searchQ)sv('fl_nav',{m:mode,c:cat,t:current,ms:(multiSel.length>1?multiSel:undefined),vss:cat==='delf'?vocabSources.slice():undefined,vo:cat==='delf'?'learning-v1':undefined});if(typeof updateTitle==='function')updateTitle();}catch(e){}}
 /* ---------- 品詞(POS)正規化：表記ゆれ・意味タグを正規の品詞カテゴリへ集約してフィルタに使う ---------- */
 const POS_ORDER=['名詞','動詞','形容詞','副詞','会話・表現','前置詞','接続詞','代名詞','数詞','その他'];
 const POS_CONV=new Set(['会話','表現','慣用句','ことわざ','フレーズ','口語','自分が言う','聞かれる','感嘆','返事','挨拶','相づち','疑問','雑談','つなぎ','結び','書き出し','促し','質問','招待','お祝い','緊急','議論','呼びかけ']);
@@ -18281,14 +18287,24 @@ function recordedVocabKeys(source){
 }
 function recordedVocabSourceIds(){return Object.keys(RECORDED_AUDIO.sources).filter(id=>/^[a-z][a-z0-9_-]*$/.test(id));}
 function recordedVocabLabel(source){return ({goken428:'日常単語',goken388:'橋渡し単語'})[source]||RECORDED_AUDIO.sources[source]?.filterLabel||RECORDED_AUDIO.sources[source]?.title||'';}
-function vocabSourceLabel(){return bookVocabOnly?'口が覚えるフランス語':recordedVocabLabel(recordedVocabSource);}
-function vocabMatchesSource(key){return bookVocabOnly?BOOK_VOCAB.has(key):recordedVocabSource?recordedVocabKeys(recordedVocabSource).has(key):true;}
-function bookVocabList(items){return cat==='delf'&&(bookVocabOnly||recordedVocabSource)?items.filter(o=>vocabMatchesSource(keyOf(o.it))):items;}
+function normalizeVocabSources(value){
+  const allowed=['kuchi',...recordedVocabSourceIds()];
+  return Array.isArray(value)?allowed.filter(source=>value.includes(source)):[];
+}
+function selectedVocabSources(){return cat==='delf'?vocabSources:[];}
+function vocabSourceSelected(source){return selectedVocabSources().includes(source);}
+function restoreVocabSources(nav){
+  if(Array.isArray(nav?.vss))return normalizeVocabSources(nav.vss);
+  return normalizeVocabSources(recordedVocabSourceIds().includes(nav?.vs)?[nav.vs]:nav?.bv===true?['kuchi']:[]);
+}
+function vocabSourceLabel(){return selectedVocabSources().map(source=>source==='kuchi'?'口が覚えるフランス語':recordedVocabLabel(source)).join('・');}
+function vocabMatchesSource(key){const sources=selectedVocabSources();return !sources.length||sources.some(source=>source==='kuchi'?BOOK_VOCAB.has(key):recordedVocabKeys(source).has(key));}
+function bookVocabList(items){return selectedVocabSources().length?items.filter(o=>vocabMatchesSource(keyOf(o.it))):items;}
 function bookVocabControls(){
   const bar=document.getElementById('bookVocabBar');bar.classList.toggle('hide',cat!=='delf'||['book','rfi','num'].includes(mode));
-  const active=bookVocabOnly?'kuchi':recordedVocabSource||'all';
+  const selected=selectedVocabSources();
   for(const [source,id] of [['all','bookVocabAll'],['kuchi','bookVocabOnly'],...recordedVocabSourceIds().map(source=>[source,'vocabSource-'+source])]){
-    const button=document.getElementById(id);button.setAttribute('aria-pressed',String(active===source));button.classList.toggle('active',active===source);
+    const active=source==='all'?!selected.length:selected.includes(source),button=document.getElementById(id);button.setAttribute('aria-pressed',String(active));button.classList.toggle('active',active);
   }
   document.getElementById('bookVocabCount').textContent=BOOK_VOCAB.size;
   for(const source of recordedVocabSourceIds())document.getElementById('vocabSourceCount-'+source).textContent=recordedVocabKeys(source).size;
@@ -18297,8 +18313,9 @@ function chooseBookVocab(enabled){chooseVocabSource(enabled?'kuchi':'all');}
 function chooseVocabSource(source){
   if(!['all','kuchi',...recordedVocabSourceIds()].includes(source))return;
   const nextMode=['learn','test','hf','match'].includes(mode)?mode:'learn';
-  hfStop();lpStop();todayMode=false;cat='delf';bookVocabOnly=source==='kuchi';recordedVocabSource=recordedVocabSourceIds().includes(source)?source:'';
-  multiSel=source!=='all'?Object.keys(VOCAB_FREQUENCY_TABS):[];current=Object.keys(VOCAB_FREQUENCY_TABS)[0];
+  hfStop();lpStop();todayMode=false;cat='delf';
+  vocabSources=source==='all'?[]:normalizeVocabSources(vocabSources.includes(source)?vocabSources.filter(id=>id!==source):[...vocabSources,source]);
+  multiSel=vocabSources.length?Object.keys(VOCAB_FREQUENCY_TABS):[];current=Object.keys(VOCAB_FREQUENCY_TABS)[0];
   posFilter='all';rangeSel='all';wordLinksOnly=false;viewMode='all';resetSearch();
   setMode(nextMode);buildTabs();buildFilter();saveNav();
   const id=source==='all'?'bookVocabAll':source==='kuchi'?'bookVocabOnly':'vocabSource-'+source;
@@ -18367,7 +18384,7 @@ for(const source of recordedVocabSourceIds()){
   }
   button.onclick=()=>chooseVocabSource(source);
 }
-document.getElementById('bookVocabularyOpen').onclick=()=>chooseBookVocab(true);
+document.getElementById('bookVocabularyOpen').onclick=()=>{if(!vocabSourceSelected('kuchi'))chooseVocabSource('kuchi');else setMode('learn');};
 
 /* ---------- category bar ---------- */
 const deckbar=document.getElementById('deckbar'), teststyle=document.getElementById('teststyle');
@@ -18488,7 +18505,7 @@ function buildDeckbar(){
   const lbl=document.createElement('span');lbl.className='barlbl';lbl.textContent='中身';deckbar.appendChild(lbl);
   CATS.forEach(([id,label])=>{
     const b=document.createElement('button');b.className='catbtn';b.innerHTML=(CAT_ICON[id]||'')+'<span>'+label+'</span>';b.dataset.cat=id;
-    b.onclick=()=>{todayMode=false;cat=id;multiSel=[];posFilter='all';rangeSel='all';wordLinksOnly=false;bookVocabOnly=false;recordedVocabSource='';resetSearch();
+    b.onclick=()=>{todayMode=false;cat=id;multiSel=[];posFilter='all';rangeSel='all';wordLinksOnly=false;vocabSources=[];resetSearch();
       if(id!=='verb')current=tabKeys()[0];
       highlightDeckbar();buildTabs();buildRange();buildFilter();renderAll();saveNav();flashGrid();};
     deckbar.appendChild(b);
@@ -18824,13 +18841,14 @@ searchBox.addEventListener('keydown',e=>{if(e.key==='Escape'&&searchBox.value){e
 updSearchClear();
 // keyboard shortcuts (desktop) for test: Space=めくる, ←=もう一度, →=覚えた
 document.addEventListener('keydown',e=>{
-  if(mode!=='test')return;const tn=(e.target&&e.target.tagName)||'';if(tn==='INPUT'||tn==='SELECT'||tn==='TEXTAREA'||tn==='BUTTON'||tn==='SUMMARY')return;
+  if(mode!=='test'||e.repeat||e.ctrlKey||e.metaKey||e.altKey||e.target?.isContentEditable)return;const tn=(e.target&&e.target.tagName)||'';if(tn==='INPUT'||tn==='SELECT'||tn==='TEXTAREA'||tn==='BUTTON'||tn==='SUMMARY')return;
   if(!flipped){
     if(dir==='choice'){if(/^Digit[1-4]$/.test(e.code)){const i2=Number(e.code.slice(5))-1;const bs=document.querySelectorAll('.choicebtn');if(bs[i2]){e.preventDefault();bs[i2].click();}}return;}
     if(dir==='type')return;
     if(e.code==='Space'||e.code==='Enter'){e.preventDefault();doFlip();}
   }
   else{
+    if(e.code==='Digit5'||e.code==='Numpad5'){e.preventDefault();perfectCard();return;}
     if(/^Digit[1-4]$/.test(e.code)){e.preventDefault();gradeCard(Number(e.code.slice(5))-1);return;}
     if(e.code==='ArrowLeft'){e.preventDefault();gradeCard(0);}        // もう一度
     else if(e.code==='ArrowRight'){e.preventDefault();gradeCard(2);}  // できた
@@ -18984,10 +19002,9 @@ function practiceExamples(){
 }
 function practiceAudioURLs(){return [...practiceExamples().urls];}
 function practicePlan(item,key){
-  const meaningClip=recordedJapaneseMeaning(key,item.w,item.jp,recordedVocabSource);
-  const preferred=bookVocabOnly?'kuchi':recordedVocabSource;
+  const preferred=selectedVocabSources(),meaningClip=recordedJapaneseMeaning(key,item.w,item.jp,preferred);
   const candidates=practiceExamples().byKey.get(key)||[];
-  const selected=preferred?candidates.filter(clip=>clip.sourceId===preferred):[];
+  const selected=candidates.filter(clip=>preferred.includes(clip.sourceId));
   const pool=selected.length?selected:candidates;
   const example=pool.slice().sort((a,b)=>a.fr.length-b.fr.length||a.id.localeCompare(b.id))[0]||null;
   const word=wordPresentation(item,key);
@@ -19005,7 +19022,7 @@ function wordPresentation(item,key){
   if(forms.length===2){
     const matching=recordedForCard(key,item.w).filter(clip=>clip.kind==='word'&&!clip.audioOnly&&!clip.contextOnly&&
       clip.fr.split(/[,/]/u).map(recordedKey).join('|')===forms.map(recordedKey).join('|'));
-    const combined=matching.find(clip=>clip.sourceId===recordedVocabSource)||matching[0];
+    const combined=matching.find(clip=>vocabSourceSelected(clip.sourceId))||matching[0];
     if(combined)wordTexts=[combined.fr];
   }
   return {forms,display:forms.join(' / '),ipa,wordTexts};
@@ -19147,7 +19164,7 @@ function renderGlobalSearch(){
   VERBS.forEach((v,i)=>{
     if(normalizeSearchText(v.inf+' '+v.jp).includes(q)||(v.ipa||'').toLowerCase().includes(rawQ))res.push({cid:'verb',clabel:'動詞活用',tk:'活用',it:{w:v.inf,ipa:v.ipa,pos:VERBGROUPS[v.grp],jp:v.jp,ex:v.pres[0]+', '+v.pres[4],exjp:'(現在形 je / vous)'},n:i+1,verb:true});
   });
-  if(bookVocabOnly||recordedVocabSource){for(let i=res.length-1;i>=0;i--)if(!vocabMatchesSource(res[i].cid+'|'+res[i].sourceTk+'|'+res[i].it.w))res.splice(i,1);hintEl.textContent=vocabSourceLabel()+'の単語の検索結果です。';}
+  if(selectedVocabSources().length){for(let i=res.length-1;i>=0;i--)if(!vocabMatchesSource(res[i].cid+'|'+res[i].sourceTk+'|'+res[i].it.w))res.splice(i,1);hintEl.textContent=vocabSourceLabel()+'の単語の検索結果です。';}
   levelhead.textContent='「'+searchQ+'」 検索結果 '+res.length+' 件'+(res.length>100?'（先頭100件を表示）':'');
   grid.innerHTML='';grid.style.gridTemplateColumns='';
   if(!res.length){grid.innerHTML='<div class="empty"><div class="empty-ic"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20.5 20.5-4-4" stroke-linecap="round"/></svg></div><div class="empty-t">見つかりませんでした</div><div class="empty-s">スペルや別の言い方で試してみてください。アクセント記号は無くても検索できます。</div><button type="button" class="empty-btn" id="emptyClear">検索をクリア</button></div>';const ec=document.getElementById('emptyClear');if(ec)ec.onclick=()=>clearSearch(true);return;}
@@ -19180,7 +19197,7 @@ function renderGlobalSearch(){
 }
 function jumpTo(cid,tk,word){
   if(mode==='book'||mode==='rfi'){todayMode=false;setMode('learn');}
-  cat=cid;posFilter='all';rangeSel='all';wordLinksOnly=false;bookVocabOnly=false;recordedVocabSource='';resetSearch();
+  cat=cid;posFilter='all';rangeSel='all';wordLinksOnly=false;vocabSources=[];resetSearch();
   if(cid!=='verb'){current=vocabDisplayTab(cid,tk,word);multiSel=[];}
   document.querySelectorAll('.catbtn[data-cat]').forEach(x=>x.classList.toggle('active',x.dataset.cat===cid));
   if(typeof deckbar!=='undefined'&&deckbar)navScrollIntoView(deckbar.querySelector('.catbtn.active'));
@@ -19196,6 +19213,43 @@ function jumpTo(cid,tk,word){
 
 /* ---------- TEST ---------- */
 let deck=[], idx=0, flipped=false, dir='fr2jp', _wonBeep=false;
+let testRenderToken=0,testAudioTimer=null;
+function cancelTestPlayback(){
+  testRenderToken++;clearTimeout(testAudioTimer);testAudioTimer=null;
+  audioStop();if(synth)synth.cancel();
+}
+function testCardCurrent(it,token){return mode==='test'&&deck[idx]===it&&testRenderToken===token;}
+function prepareTestItem(item,key){
+  const plan=practicePlan(item,key);
+  return {...item,k:key,ex:plan.ex,exjp:plan.exjp,_practicePlan:plan};
+}
+function playTestWord(it,token){
+  if(!testCardCurrent(it,token))return;
+  clearTimeout(testAudioTimer);testAudioTimer=null;speak(it.w);
+}
+function queueTestWord(it,delay){
+  const token=testRenderToken,request=tapSpeakRequest;
+  clearTimeout(testAudioTimer);
+  testAudioTimer=setTimeout(()=>{testAudioTimer=null;if(request===tapSpeakRequest)playTestWord(it,token);},delay);
+}
+async function playTestExample(it,button,status,token){
+  if(!testCardCurrent(it,token))return;
+  clearTimeout(testAudioTimer);testAudioTimer=null;
+  const stopping=button.getAttribute('aria-pressed')==='true';
+  audioStop();if(synth)synth.cancel();
+  if(stopping){delete button._testPlayOwner;button.setAttribute('aria-pressed','false');status.textContent='停止しました。';return;}
+  const owner={},request=tapSpeakRequest,isCurrent=()=>testCardCurrent(it,token)&&request===tapSpeakRequest;
+  button._testPlayOwner=owner;button.setAttribute('aria-pressed','true');status.textContent='例文を再生しています。';
+  let result=false;
+  try{result=await playPracticeStep(it.ex,'fr',null,it._practicePlan?.example||null,isCurrent);}
+  catch(_){result=false;}
+  finally{
+    if(button._testPlayOwner===owner){
+      delete button._testPlayOwner;button.setAttribute('aria-pressed','false');
+      if(testCardCurrent(it,token))status.textContent=result===true?'再生が終わりました。':!isCurrent()||result==='cancel'?'停止しました。':it._practicePlan?.example?'原音声を再生できませんでした。もう一度再生してください。':'例文を再生できませんでした。';
+    }
+  }
+}
 const cardArea=document.getElementById('cardArea'), barfill=document.getElementById('barfill'), pgtext=document.getElementById('pgtext'), dirSel=document.getElementById('dirSel');
 if(dirSel){dirSel.value=dir;dirSel.onchange=()=>{dir=dirSel.value;buildDeck();};}
 function clozeOf(it){
@@ -19221,14 +19275,14 @@ function testItems(){
       if(f==='—')return;
       out.push({w:f,ipa:'',jp:v.inf+'（'+tenseName(t)+'・'+pr[i]+'）',pos:tenseName(t),ex:v.inf+' = '+v.jp,exjp:v.ipa,k:'verb|'+v.inf+'|'+t+'|'+i});
     });});
-    return out;
+    return out.filter(it=>viewMode==='done'||markOf(it.k)!=='done');
   }
-  return filtered().map(o=>({w:o.it.w,ipa:o.it.ipa||'',jp:o.it.jp,pos:o.it.pos,ex:o.it.ex,exjp:o.it.exjp,k:keyOf(o.it)}));
+  return filtered().filter(o=>viewMode==='done'||markOf(keyOf(o.it))!=='done').map(o=>prepareTestItem(o.it,keyOf(o.it)));
 }
 function buildTodaySession(){
   _wonBeep=false;
   const t=buildTodayDeck();
-  deck=t.due.concat(t.news);
+  deck=t.due.concat(t.news).map(it=>prepareTestItem(it,it.k));
   if(dir==='cloze')deck=deck.filter(it=>clozeOf(it));
   todayTotal=deck.length;todayDueN=t.due.length;todayNewN=t.news.length;
   idx=0;flipped=false;renderTest();
@@ -19236,7 +19290,7 @@ function buildTodaySession(){
 function buildDeck(){
   _wonBeep=false;
   if(todayMode){buildTodaySession();return;}
-  deck=testItems().filter(it=>!known[it.k]);
+  deck=testItems().filter(it=>viewMode==='done'||!known[it.k]);
   if(dir==='cloze')deck=deck.filter(it=>clozeOf(it));
   // spaced repetition: hard (more errors) first, shuffle within tiers
   for(let i=deck.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));const t=deck[i];deck[i]=deck[j];deck[j]=t;}
@@ -19245,6 +19299,14 @@ function buildDeck(){
   idx=0;flipped=false;renderTest();
 }
 function renderTest(){
+  cancelTestPlayback();
+  if(viewMode!=='done'){
+    const currentItem=deck[idx];deck=deck.filter(it=>markOf(it.k)!=='done');
+    const nextIndex=deck.indexOf(currentItem);
+    if(nextIndex<0)flipped=false;
+    idx=nextIndex>=0?nextIndex:Math.min(idx,Math.max(0,deck.length-1));
+  }
+  const renderToken=testRenderToken;
   const total=todayMode?todayTotal:testItems().length, learned=total-deck.length;
   barfill.style.width=total?Math.round(learned/total*100)+'%':'0%';
   pgtext.textContent=total?('覚えた '+learned+' / '+total+' ｜ 残り '+deck.length+(todayMode?'　（復習 '+todayDueN+'・新規 '+todayNewN+'）':'')):'';
@@ -19270,12 +19332,13 @@ function renderTest(){
       const fb=cardArea.querySelector('#typefb'),btn=cardArea.querySelector('#typeChk');
       let checked=false,wasOk=false;
       function go(){
+        if(!testCardCurrent(it,renderToken))return;
         if(!checked){
           if(!inp.value.trim())return;
           checked=true;wasOk=answerMatches(inp.value,it.w);inp.readOnly=true;
           if(wasOk){inp.classList.add('ok');fb.innerHTML='<span style="color:var(--green-text);font-weight:700">'+I_CHECK+' 正解！</span>　'+it.w+(it.ipa?' <span class="ipa">'+it.ipa+'</span>':'')+(it.ex?'<div class="typefb-ex" lang="fr">'+it.ex+'</div>':'');sfxOk();srsPass(it.k);}
           else{inp.classList.add('ng');fb.innerHTML='正解：<b>'+it.w+'</b>'+(it.ipa?' <span class="ipa">'+it.ipa+'</span>':'')+(it.ex?'<div class="typefb-ex" lang="fr">'+it.ex+'</div>':'');sfxNg();addErr(it.k);srsFail(it.k);}
-          speak(it.w);btn.innerHTML='次へ '+I_PLAY;btn.classList.toggle('ok',wasOk);
+          playTestWord(it,renderToken);btn.innerHTML='次へ '+I_PLAY;btn.classList.toggle('ok',wasOk);
         }else{
           if(wasOk){if(!todayMode){known[it.k]=1;sv('fl_known',known);}deck.splice(idx,1);}
           else{const c=deck.splice(idx,1)[0];deck.splice(Math.min(idx+3,deck.length),0,c);}
@@ -19284,7 +19347,7 @@ function renderTest(){
       }
       btn.onclick=go;
       inp.addEventListener('keydown',e=>{if(e.code==='Enter'){e.preventDefault();go();}});
-      setTimeout(()=>inp.focus(),50);
+      setTimeout(()=>{if(testCardCurrent(it,renderToken))inp.focus();},50);
       return;
     }
     if(dir==='choice'){
@@ -19297,44 +19360,61 @@ function renderTest(){
       let answered=false;
       cardArea.querySelectorAll('.choicebtn').forEach(b=>{
         b.onclick=()=>{
-          if(answered)return;answered=true;
+          if(answered||!testCardCurrent(it,renderToken))return;answered=true;
           if(b.textContent===it.jp){
             b.classList.add('ok');srsPass(it.k);sfxOk();
-            setTimeout(()=>{deck.splice(idx,1);if(idx>=deck.length)idx=0;flipped=false;renderTest();},500);
+            setTimeout(()=>{if(!testCardCurrent(it,renderToken))return;deck.splice(idx,1);if(idx>=deck.length)idx=0;flipped=false;renderTest();},500);
           }else{
             addErr(it.k);srsFail(it.k);sfxNg();b.classList.add('ng');
             cardArea.querySelectorAll('.choicebtn').forEach(x=>{if(x.textContent===it.jp)x.classList.add('ok');});
-            setTimeout(()=>{const c=deck.splice(idx,1)[0];deck.splice(Math.min(idx+3,deck.length),0,c);flipped=false;renderTest();},1100);
+            setTimeout(()=>{if(!testCardCurrent(it,renderToken))return;const c=deck.splice(idx,1)[0];deck.splice(Math.min(idx+3,deck.length),0,c);flipped=false;renderTest();},1100);
           }
         };
       });
-      setTimeout(()=>speak(it.w),250);
+      queueTestWord(it,250);
       return;
     }
     let inner;
     if(dir==='cloze'){const cz=clozeOf(it)||it.jp;inner='<div class="clozeq" lang="fr">'+cz+'</div><div class="frontipa">'+(it.exjp||it.jp)+'</div>';}
     else{const front=dir==='fr2jp'?it.w:it.jp, cls=dir==='fr2jp'?'front':'front jp';inner='<div class="'+cls+'"'+(dir==='fr2jp'?' lang="fr"':'')+'>'+front+'</div>'+(dir==='fr2jp'&&it.ipa?'<div class="frontipa">'+it.ipa+'</div>':'');}
     cardArea.innerHTML='<div class="flash" id="flash"><span class="tag">'+TG+'</span><span class="tag pos">'+it.pos+'</span><span class="tag cnt2">'+I_EYE+cOf(it.k)+(eOf(it.k)?' '+I_LOOP+eOf(it.k):'')+'</span>'+inner+'<div class="flipnote">タップで答え</div></div><button class="flipbtn" id="flipbtn">答えを見る</button>';
-    document.getElementById('flash').onclick=doFlip;document.getElementById('flipbtn').onclick=doFlip;
-    if(dir==='fr2jp')setTimeout(()=>speak(it.w),250);
+    document.getElementById('flash').onclick=document.getElementById('flipbtn').onclick=()=>{if(testCardCurrent(it,renderToken))doFlip();};
+    if(dir==='fr2jp')queueTestWord(it,250);
   }else{
     const GR=[['0','もう一度','1'],['1','難しい','2'],['2','できた','3'],['3','簡単','4']];
-    const gradeBtns=GR.map(([g,lbl,kc])=>'<button class="gbtn" data-g="'+g+'">'+lbl+'<span class="iv">'+srsLabel(it.k,Number(g))+'</span><span class="kc">'+kc+'</span></button>').join('');
-    cardArea.innerHTML='<div class="flash revealed"><span class="tag">'+TG+'</span><span class="tag pos">'+it.pos+'</span><div class="front" lang="fr">'+it.w+'</div>'+(it.ipa?'<div class="frontipa">'+it.ipa+'</div>':'')+'<div class="answer"><div class="ansmain">'+it.jp+'</div><div class="ansex" lang="fr" title="例文を再生">'+it.ex+'</div><div class="ansexjp">'+it.exjp+'</div><button class="bigplay" id="bp">'+SPKSM+' 再生</button></div></div><div class="grade4">'+gradeBtns+'</div><div class="swipehint">キー 1〜4／スワイプ（← もう一度 ｜ できた →）でも採点</div>';
+    const gradeBtns=GR.map(([g,lbl,kc])=>'<button class="gbtn" data-g="'+g+'">'+lbl+'<span class="iv">'+srsLabel(it.k,Number(g))+'</span><span class="kc">'+kc+'</span></button>').join('')+'<button type="button" class="gbtn perfect" id="testPerfect" title="完璧として通常の学習・出題から外す">完璧<span class="iv">学習済み</span><span class="kc">5</span></button>';
+    cardArea.innerHTML='<div class="flash revealed"><span class="tag">'+TG+'</span><span class="tag pos">'+it.pos+'</span><div class="front" lang="fr">'+it.w+'</div>'+(it.ipa?'<div class="frontipa">'+it.ipa+'</div>':'')+'<div class="answer"><div class="ansmain">'+it.jp+'</div><button type="button" class="ansex test-example" lang="fr" aria-label="例文を再生" aria-pressed="false"></button><div class="ansexjp"></div><span class="test-example-source"></span><p class="test-example-status" role="status" aria-live="polite"></p><button class="bigplay" id="bp">'+SPKSM+' 再生</button></div></div><div class="grade4">'+gradeBtns+'</div><div class="swipehint">キー 1〜4で採点・5で完璧／スワイプ（← もう一度 ｜ できた →）</div>';
     appendWordLinks(cardArea.querySelector('.flash.revealed'),it.k);
-    document.getElementById('bp').onclick=()=>speak(it.w);
-    const _aex=cardArea.querySelector('.ansex');if(_aex)_aex.onclick=()=>speak(it.ex);
-    cardArea.querySelectorAll('.gbtn').forEach(b=>b.onclick=()=>gradeCard(Number(b.dataset.g)));
+    document.getElementById('bp').onclick=()=>playTestWord(it,renderToken);
+    const exampleButton=cardArea.querySelector('.test-example'),exampleJP=cardArea.querySelector('.ansexjp'),exampleSource=cardArea.querySelector('.test-example-source'),exampleStatus=cardArea.querySelector('.test-example-status');
+    exampleButton.textContent=it.ex||'';exampleJP.textContent=it.exjp||'';
+    exampleSource.textContent=it.ex?(it._practicePlan?.example?'例文の原音声：'+it._practicePlan.example.title:'例文：アプリ独自 · AI音声'):'';
+    exampleButton.hidden=exampleJP.hidden=exampleSource.hidden=exampleStatus.hidden=!it.ex;
+    exampleButton.onclick=()=>playTestExample(it,exampleButton,exampleStatus,renderToken);
+    cardArea.querySelectorAll('.gbtn[data-g]').forEach(b=>b.onclick=()=>gradeCard(Number(b.dataset.g),it,renderToken));
+    document.getElementById('testPerfect').onclick=()=>perfectCard(it,renderToken);
   }
 }
-function gradeCard(g){
-  if(!flipped||!deck[idx])return;
-  const it=deck[idx];
+function gradeCard(g,expected=deck[idx],token=testRenderToken){
+  if(!flipped||!expected||!testCardCurrent(expected,token)||!Number.isInteger(g)||g<0||g>3)return;
+  const it=expected;flipped=false;
   if(g===0){addErr(it.k);srsFail(it.k);sfxNg();const c=deck.splice(idx,1)[0];deck.splice(Math.min(idx+3,deck.length),0,c);}
   else{srsGrade(it.k,g);if(g>=2)sfxOk();if(!todayMode){known[it.k]=1;sv('fl_known',known);}deck.splice(idx,1);}
   if(idx>=deck.length)idx=0;flipped=false;renderTest();
 }
-function doFlip(){flipped=true;renderTest();const it=deck[idx];setTimeout(()=>speak(it.w),150);}
+function perfectCard(expected=deck[idx],token=testRenderToken){
+  if(!flipped||!expected||!testCardCurrent(expected,token))return;
+  flipped=false;
+  if(markOf(expected.k)!=='done'){marks[expected.k]='done';sv('fl_marks',marks);}
+  deck=deck.filter(it=>it.k!==expected.k);
+  if(viewMode!=='done')viewMode='visible';
+  buildFilter();saveNav();
+  if(idx>=deck.length)idx=0;renderTest();
+}
+function doFlip(){
+  if(mode!=='test'||flipped||!deck[idx])return;
+  flipped=true;renderTest();if(deck[idx])queueTestWord(deck[idx],150);
+}
 
 /* ---------- HANDS-FREE ---------- */
 let hfList=[], hfIdx=0, hfToken=0, hfPlaying=false;
@@ -21289,7 +21369,7 @@ if('mediaSession' in navigator){
   const nv=vocabRestoreNav(delfMigrateNavigation(ls('fl_nav','null')));
   if(nv)sv('fl_nav',nv);
   if(nv){
-    if(nv.c&&DECKS[nv.c])cat=nv.c;bookVocabOnly=cat==='delf'&&nv.bv===true;recordedVocabSource=cat==='delf'&&recordedVocabSourceIds().includes(nv.vs)?nv.vs:'';if(recordedVocabSource)bookVocabOnly=false;
+    if(nv.c&&DECKS[nv.c])cat=nv.c;vocabSources=cat==='delf'?restoreVocabSources(nv):[];
     if(nv.m==='learn'||nv.m==='hf'||nv.m==='book'||nv.m==='rfi')mode=nv.m;
     if(cat!=='verb'){const keys=tabKeys();current=(nv.t&&keys.indexOf(nv.t)>=0)?nv.t:keys[0];
       // 複数選択の復元（存在するタブのみ・2件以上残る場合だけ有効化）
