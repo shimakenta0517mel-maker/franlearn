@@ -18579,7 +18579,7 @@ function _silentWav(sec){
 function kaStart(){try{if(!_ka){_ka=new Audio(_silentWav(0.5));_ka.loop=true;_ka.volume=0.001;_ka.preload='auto';}if(_ka.paused){const p=_ka.play();if(p&&p.catch)p.catch(()=>{});}}catch(e){}}
 function kaStop(){try{if(_ka)_ka.pause();}catch(e){}}
 // 実機切り分け用の診断（ビルド識別／indexロード状況／直近に実際に鳴った音源）
-const BUILD_ID='1205-2132'; // deploy-gh.ps1 が本番反映時に日時スタンプへ自動置換する
+const BUILD_ID='1205-2155'; // deploy-gh.ps1 が本番反映時に日時スタンプへ自動置換する
 let _lastSrc='—';
 function setDiag(){var e=document.getElementById('setDiag');if(!e)return;
   e.textContent='診断: ビルド '+BUILD_ID+' ／ AI音声index 仏'+audioSet.size+'・男'+audioSetM.size+'・日'+audioSetJa.size+' ／ 直近の音源: '+_lastSrc;}
@@ -19805,7 +19805,11 @@ function wordPresentation(item,key){
   let wordClips=wordTexts.map(()=>null);
   const bound=recordedBoundWordForCard(item,key,wordTexts);
   if(bound){wordTexts=[bound.spoken];wordClips=[bound];}
-  return {forms,display:forms.join(' / '),ipa,wordTexts,wordClips};
+  // The headword is the exact utterance chosen for this card, including articles
+  // and every spoken gender form. Keep canonical words solely for record keys.
+  const spokenForms=wordTexts.flatMap(text=>text.split(/[,/]/u)).map(recordedKey);
+  const sameForms=spokenForms.join('|')===forms.flatMap(text=>text.split(/[,/]/u)).map(recordedKey).join('|');
+  return {forms,display:wordTexts.join(' / '),ipa:sameForms?ipa:'',wordTexts,wordClips};
 }
 async function playCardWords(texts,button,clips=[],callerIsCurrent=()=>true){
   if(button){delete button._wordPlayOwner;button.classList.remove('on');}
@@ -20128,6 +20132,7 @@ function renderTest(){
     document.getElementById('rs').onclick=()=>{testItems().forEach(it=>{delete known[it.k];});sv('fl_known',known);buildDeck();};return;
   }
   const it=deck[idx];
+  const wordDisplay=it._practicePlan?.wordDisplay||it.w,wordIPA=it._practicePlan?.wordIPA??it.ipa;
   const TG=todayMode?'今日':(isVerb()?'活用':(cat==='delf'?vocabRankLabel(it.k)+' ｜ '+vocabDisplayTab(cat,it.k.split('|')[1],it.k.split('|').slice(2).join('|')):((multiSel.length>1&&it.k&&it.k.split('|')[1])||current)));
   if(!flipped){
     bump(it.k); // exposure once when card first shown
@@ -20142,8 +20147,8 @@ function renderTest(){
         if(!checked){
           if(!inp.value.trim())return;
           checked=true;wasOk=answerMatches(inp.value,it.w);inp.readOnly=true;
-          if(wasOk){inp.classList.add('ok');fb.innerHTML='<span style="color:var(--green-text);font-weight:700">'+I_CHECK+' 正解！</span>　'+it.w+(it.ipa?' <span class="ipa">'+it.ipa+'</span>':'')+(it.ex?'<div class="typefb-ex" lang="fr">'+it.ex+'</div>':'');sfxOk();srsPass(it.k);}
-          else{inp.classList.add('ng');fb.innerHTML='正解：<b>'+it.w+'</b>'+(it.ipa?' <span class="ipa">'+it.ipa+'</span>':'')+(it.ex?'<div class="typefb-ex" lang="fr">'+it.ex+'</div>':'');sfxNg();addErr(it.k);srsFail(it.k);}
+          if(wasOk){inp.classList.add('ok');fb.innerHTML='<span style="color:var(--green-text);font-weight:700">'+I_CHECK+' 正解！</span>　'+wordDisplay+(wordIPA?' <span class="ipa">'+wordIPA+'</span>':'')+(it.ex?'<div class="typefb-ex" lang="fr">'+it.ex+'</div>':'');sfxOk();srsPass(it.k);}
+          else{inp.classList.add('ng');fb.innerHTML='正解：<b>'+wordDisplay+'</b>'+(wordIPA?' <span class="ipa">'+wordIPA+'</span>':'')+(it.ex?'<div class="typefb-ex" lang="fr">'+it.ex+'</div>':'');sfxNg();addErr(it.k);srsFail(it.k);}
           playTestWord(it,renderToken);btn.innerHTML='次へ '+I_PLAY;btn.classList.toggle('ok',wasOk);
         }else{
           if(wasOk){if(!todayMode){known[it.k]=1;sv('fl_known',known);}deck.splice(idx,1);}
@@ -20162,7 +20167,7 @@ function renderTest(){
       while(opts.length<4&&pool.length){const r=pool.splice(Math.floor(Math.random()*pool.length),1)[0];if(!opts.includes(r.jp))opts.push(r.jp);}
       for(let i=opts.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));const t=opts[i];opts[i]=opts[j];opts[j]=t;}
       let btns='';opts.forEach(o2=>{btns+='<button class="choicebtn">'+o2+'</button>';});
-      cardArea.innerHTML='<div class="flash" style="cursor:default"><span class="tag">'+TG+'</span><span class="tag pos">'+it.pos+'</span><span class="tag cnt2">'+I_EYE+cOf(it.k)+(eOf(it.k)?' '+I_LOOP+eOf(it.k):'')+'</span><div class="front" lang="fr">'+it.w+'</div>'+(it.ipa?'<div class="frontipa">'+it.ipa+'</div>':'')+'<div class="choices">'+btns+'</div></div>';
+      cardArea.innerHTML='<div class="flash" style="cursor:default"><span class="tag">'+TG+'</span><span class="tag pos">'+it.pos+'</span><span class="tag cnt2">'+I_EYE+cOf(it.k)+(eOf(it.k)?' '+I_LOOP+eOf(it.k):'')+'</span><div class="front" lang="fr">'+wordDisplay+'</div>'+(wordIPA?'<div class="frontipa">'+wordIPA+'</div>':'')+'<div class="choices">'+btns+'</div></div>';
       let answered=false;
       cardArea.querySelectorAll('.choicebtn').forEach(b=>{
         b.onclick=()=>{
@@ -20183,7 +20188,7 @@ function renderTest(){
     }
     let inner;
     if(dir==='cloze'){const cz=clozeOf(it)||it.jp;inner='<div class="clozeq" lang="fr">'+cz+'</div><div class="frontipa">'+(it.exjp||it.jp)+'</div>';}
-    else{const front=dir==='fr2jp'?it.w:it.jp, cls=dir==='fr2jp'?'front':'front jp';inner='<div class="'+cls+'"'+(dir==='fr2jp'?' lang="fr"':'')+'>'+front+'</div>'+(dir==='fr2jp'&&it.ipa?'<div class="frontipa">'+it.ipa+'</div>':'');}
+    else{const front=dir==='fr2jp'?wordDisplay:it.jp, cls=dir==='fr2jp'?'front':'front jp';inner='<div class="'+cls+'"'+(dir==='fr2jp'?' lang="fr"':'')+'>'+front+'</div>'+(dir==='fr2jp'&&wordIPA?'<div class="frontipa">'+wordIPA+'</div>':'');}
     cardArea.innerHTML='<div class="flash" id="flash"><span class="tag">'+TG+'</span><span class="tag pos">'+it.pos+'</span><span class="tag cnt2">'+I_EYE+cOf(it.k)+(eOf(it.k)?' '+I_LOOP+eOf(it.k):'')+'</span>'+inner+'<div class="flipnote">タップで答え</div></div><button class="flipbtn" id="flipbtn">答えを見る</button>';
     document.getElementById('flash').onclick=document.getElementById('flipbtn').onclick=()=>{if(testCardCurrent(it,renderToken))doFlip();};
     wireTestWord(it,renderToken);
@@ -20191,7 +20196,7 @@ function renderTest(){
   }else{
     const GR=[['0','もう一度','1'],['1','難しい','2'],['2','できた','3'],['3','簡単','4']];
     const gradeBtns=GR.map(([g,lbl,kc])=>'<button class="gbtn" data-g="'+g+'">'+lbl+'<span class="iv">'+srsLabel(it.k,Number(g))+'</span><span class="kc">'+kc+'</span></button>').join('')+'<button type="button" class="gbtn perfect" id="testPerfect" title="完璧として通常の学習・出題から外す">完璧<span class="iv">学習済み</span><span class="kc">5</span></button>';
-    cardArea.innerHTML='<div class="flash revealed"><span class="tag">'+TG+'</span><span class="tag pos">'+it.pos+'</span><div class="front" lang="fr">'+it.w+'</div>'+(it.ipa?'<div class="frontipa">'+it.ipa+'</div>':'')+'<div class="answer"><div class="ansmain">'+it.jp+'</div><div class="test-example-row"><button type="button" class="ansex test-example" lang="fr" aria-label="例文を再生" aria-pressed="false"></button><button type="button" class="test-example-copy" aria-label="フランス語の例文を全文コピー">コピー</button></div><span class="test-copy-status" role="status" aria-live="polite" aria-atomic="true"></span><div class="ansexjp"></div><span class="test-example-source"></span><p class="test-example-status" role="status" aria-live="polite"></p></div></div><div class="grade4">'+gradeBtns+'</div><div class="swipehint">キー 1〜4で採点・5で完璧／スワイプ（← もう一度 ｜ できた →）</div>';
+    cardArea.innerHTML='<div class="flash revealed"><span class="tag">'+TG+'</span><span class="tag pos">'+it.pos+'</span><div class="front" lang="fr">'+wordDisplay+'</div>'+(wordIPA?'<div class="frontipa">'+wordIPA+'</div>':'')+'<div class="answer"><div class="ansmain">'+it.jp+'</div><div class="test-example-row"><button type="button" class="ansex test-example" lang="fr" aria-label="例文を再生" aria-pressed="false"></button><button type="button" class="test-example-copy" aria-label="フランス語の例文を全文コピー">コピー</button></div><span class="test-copy-status" role="status" aria-live="polite" aria-atomic="true"></span><div class="ansexjp"></div><span class="test-example-source"></span><p class="test-example-status" role="status" aria-live="polite"></p></div></div><div class="grade4">'+gradeBtns+'</div><div class="swipehint">キー 1〜4で採点・5で完璧／スワイプ（← もう一度 ｜ できた →）</div>';
     appendWordLinks(cardArea.querySelector('.flash.revealed'),it.k);
     wireTestWord(it,renderToken);
     const exampleButton=cardArea.querySelector('.test-example'),exampleJP=cardArea.querySelector('.ansexjp'),exampleSource=cardArea.querySelector('.test-example-source'),exampleStatus=cardArea.querySelector('.test-example-status');
