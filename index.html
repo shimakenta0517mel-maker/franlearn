@@ -19097,7 +19097,7 @@ function _silentWav(sec){
 function kaStart(){try{if(!_ka){_ka=new Audio(_silentWav(0.5));_ka.loop=true;_ka.volume=0.001;_ka.preload='auto';}if(_ka.paused){const p=_ka.play();if(p&&p.catch)p.catch(()=>{});}}catch(e){}}
 function kaStop(){try{if(_ka)_ka.pause();}catch(e){}}
 // 実機切り分け用の診断（ビルド識別／indexロード状況／直近に実際に鳴った音源）
-const BUILD_ID='1205-2358'; // deploy-gh.ps1 が本番反映時に日時スタンプへ自動置換する
+const BUILD_ID='1206-0919'; // deploy-gh.ps1 が本番反映時に日時スタンプへ自動置換する
 let _lastSrc='—';
 function setDiag(){var e=document.getElementById('setDiag');if(!e)return;
   e.textContent='診断: ビルド '+BUILD_ID+' ／ AI音声index 仏'+audioSet.size+'・男'+audioSetM.size+'・日'+audioSetJa.size+' ／ 直近の音源: '+_lastSrc;}
@@ -19332,11 +19332,11 @@ function srsCalc(ef,iv,reps,g){
   return {ef:ef,iv:iv,reps:reps+1,ms:Math.round(iv)*864e5};
 }
 function fmtIv(d){d=Math.round(d);if(d<1)return '<1日';if(d<30)return d+'日';if(d<365)return Math.max(1,Math.round(d/30))+'か月';return (d/365).toFixed(1)+'年';}
-function srsLabel(k,g){const r=_srsRead(k);const n=srsCalc(r.ef,r.iv,r.reps,g);return g===0?'<10分':fmtIv(n.iv);}
-function srsGrade(k,g){const r=_srsRead(k);const n=srsCalc(r.ef,r.iv,r.reps,g);srs[k]={ef:n.ef,iv:n.iv,reps:n.reps,d:Date.now()+n.ms};sv('fl_srs',srs);}
+function srsLabel(k,g){const r=_srsRead(k);const n=srsCalc(r.ef,r.iv,r.reps,g);return g===0?'10分':fmtIv(n.iv);}
+function srsGrade(k,g){const r=_srsRead(k);const n=srsCalc(r.ef,r.iv,r.reps,g);srs[k]={ef:n.ef,iv:n.iv,reps:n.reps,d:Date.now()+n.ms};sv('fl_srs',srs);if(mode==='test')testAnsweredKeys.add(k);}
 function srsPass(k){srsGrade(k,2);}
 function srsFail(k){srsGrade(k,0);}
-function isDue(k){const e=srs[k];return !!e&&e.d<=Date.now()+36e5;}
+function isDue(k){const e=srs[k];return !!e&&Number.isFinite(e.d)&&e.d<=Date.now();}
 function allCards(){
   const out=[];
   for(const cid in DECKS){const t=DECKS[cid].tabs;
@@ -20067,6 +20067,7 @@ function mkView(id,label,n){
 
 /* ---------- mode switch ---------- */
 function setMode(m){
+  cancelTestReviewTimer();if(mode==='test')cancelTestPlayback();
   // Retired menu modes fall back to the standard card test.
   if(m==='pron'||m==='today')m='test';
   mode=m;vocabFrequencyInfoUI();
@@ -20186,7 +20187,7 @@ function renderLearn(){
   hintEl.innerHTML=I_BULB+' 青い<b>単語</b>やIPA、'+I_SPK+'例文をタップで発音。覚えた語はカード下の<b>'+I_CHECK+'完璧</b>で一覧から隠せます（「表示」の '+I_CHECK+'完璧 でいつでも確認・復帰）。「表示」→「品詞」→「区間」の順に絞れます。品詞と区間は複数選択でき、再タップで解除。「すべて／全」でリセットできます。派生語・コロケーションは「関連表現あり」で探せます。';
   const arr=filtered();
   const _tabLbl=(vocabSourceLabel()?vocabSourceLabel()+' · ':'')+((multiSel.length>1)?('複数選択 '+multiSel.length+(cat==='delf'?'順位帯':'テーマ')):(current+' '+curTabs()[current].label));
-  levelhead.innerHTML=(CAT_ICON[cat]||'')+' '+DECKS[cat].label+' ｜ '+_tabLbl+' ｜ '+arr.length+'件'+(rangeSel!=='all'?' ['+rangeLabel()+']':'')+(posFilter!=='all'?'（'+posFilter.join('・')+'）':'')+(wordLinksOnly?'（関連表現あり）':'');
+  levelhead.innerHTML=(CAT_ICON[cat]||'')+' '+DECKS[cat].label+' ｜ '+_tabLbl+' ｜ <span data-learn-count>'+arr.length+'件</span>'+(rangeSel!=='all'?' ['+rangeLabel()+']':'')+(posFilter!=='all'?'（'+posFilter.join('・')+'）':'')+(wordLinksOnly?'（関連表現あり）':'');
   grid.innerHTML='';grid.style.gridTemplateColumns='';
   if(!arr.length){grid.innerHTML='<div class="empty"><div class="empty-ic"><svg class="ic" viewBox="0 0 24 24" fill="currentColor"><path d="M10 4H4c-1.1 0-1.99.9-1.99 2L2 18c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V8c0-1.1-.9-2-2-2h-8l-2-2z"/></svg></div><div class="empty-t">該当する項目がありません</div><div class="empty-s">「区間」や「表示／品詞」の絞り込みを広げてみてください。</div></div>';return;}
   arr.forEach(o=>{
@@ -20415,12 +20416,15 @@ let lpToken=0, lpPlaying=false;
 async function lpPlay(){
   if(searchQ||isVerb())return;
   const arr=filtered();if(!arr.length)return;
+  const cardsByKey=new Map([...grid.querySelectorAll('.card[data-jp-key]')].map(card=>[card.dataset.jpKey,card]));
   const token=++lpToken;lpPlaying=true;kaStart();lpBtn.innerHTML='<svg viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2.5"/></svg> 停止';
   let i=0;
   while(true){
     if(token!==lpToken)return;
+    if(!arr.some(o=>cardsByKey.get(keyOf(o.it))?.isConnected))break;
     if(i>=arr.length){if(lpLoop.checked){i=0;}else break;}
-    const o=arr[i], cardEl=grid.children[i], it=o.it;
+    const o=arr[i], it=o.it, cardEl=cardsByKey.get(keyOf(it));
+    if(!cardEl?.isConnected){i++;continue;}
     const plan=cardEl?._practicePlan||practicePlan(it,keyOf(it));
     const preview=cardEl?.querySelector('.practice-preview');if(preview)preview.open=true;
     const status=preview?.querySelector('.practice-status');if(status)status.textContent='';
@@ -20431,12 +20435,14 @@ async function lpPlay(){
     const words=plan.wordTexts.map((text,i)=>[text,'fr',null,plan.wordClips?.[i]||null]);
     const steps=[...words,[plan.jp,'ja',plan.meaningContext],...words];
     if(lpEx.checked&&plan.ex){steps.push([plan.ex,'fr',null,plan.example]);if(plan.exjp)steps.push([plan.exjp,'ja']);steps.push([plan.ex,'fr',null,plan.example]);}
-    for(let rep=0;rep<itemRepeat;rep++){
+    itemPlayback: for(let rep=0;rep<itemRepeat;rep++){
       for(let si=0;si<steps.length;si++){
         if(token!==lpToken)return;
+        if(!cardEl.isConnected)break itemPlayback;
         const result=await playPracticeStep(steps[si][0],steps[si][1],steps[si][2]||null,steps[si][3]||null,()=>token===lpToken);
         if(result===false&&steps[si][3]&&status)status.textContent=(steps[si][3].kind==='word'?'単語':'例文')+'の原音声を再生できませんでした。';
         if(token!==lpToken)return;
+        if(!cardEl.isConnected)break itemPlayback;
         const last=(rep===itemRepeat-1&&si===steps.length-1);
         await playGap(last?gapMs():gapInnerMs()); // 無音再生で間隔を埋める（ロック中も進む）
       }
@@ -20518,6 +20524,91 @@ function jumpTo(cid,tk,word){
 
 /* ---------- TEST ---------- */
 let deck=[], idx=0, flipped=false, dir='fr2jp', _wonBeep=false;
+
+// The persistent SRS deadline is the sole time gate. Old known-only records retain their legacy behavior.
+let testReviewTimer=null,testReviewEpoch=0,testScheduleScope=[],testAnsweredKeys=new Set(),testFeedbackState=null;
+function testSrsFingerprint(key){const e=srs[key]||{};return ['ef','iv','reps','d','s'].map(field=>e[field]??null).join('|');}
+function rememberTestFeedback(it,token){testFeedbackState={it,token,srs:testSrsFingerprint(it.k)};}
+function testFeedbackCurrent(it){return !!it&&testFeedbackState?.it===it&&testFeedbackState.token===testRenderToken&&testFeedbackState.srs===testSrsFingerprint(it.k)&&(viewMode==='done'||markOf(it.k)!=='done');}
+function cancelTestReviewTimer(){testReviewEpoch++;clearTimeout(testReviewTimer);testReviewTimer=null;}
+function testDueTime(key){const e=srs[key];return e&&Number.isFinite(e.d)?e.d:null;}
+function testTimeEligible(it,now=Date.now()){
+  const due=testDueTime(it.k);
+  return due!==null?due<=now:(viewMode==='done'||!known[it.k]);
+}
+function testScopedItems(items){
+  const seen=new Set();return items.filter(it=>{
+    if(!it?.k||seen.has(it.k)||(viewMode!=='done'&&markOf(it.k)==='done')||(dir==='cloze'&&!clozeOf(it)))return false;
+    seen.add(it.k);return true;
+  });
+}
+function testReviewState(now=Date.now()){
+  const all=testScopedItems(testScheduleScope),ready=[],waiting=[],legacyKnown=[];
+  for(const it of all){const due=testDueTime(it.k);
+    if(due!==null&&due>now)waiting.push({it,due});
+    else if(testTimeEligible(it,now))ready.push(it);
+    else legacyKnown.push(it);
+  }
+  waiting.sort((a,b)=>a.due-b.due);
+  return {all,ready,waiting,legacyKnown,nextDue:waiting[0]?.due??null};
+}
+function testQueueReady(shuffle=false){
+  const ready=testReviewState().ready,order=new Map(deck.map((it,i)=>[it.k,i]));
+  if(shuffle)for(let i=ready.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[ready[i],ready[j]]=[ready[j],ready[i]];}
+  ready.sort((a,b)=>{
+    const da=testDueTime(a.k),db=testDueTime(b.k);
+    if((da!==null)!==(db!==null))return da!==null?-1:1;
+    if(da!==null&&db!==null&&da!==db)return da-db;
+    const ra=markOf(a.k)==='review'?1:0,rb=markOf(b.k)==='review'?1:0;
+    return rb-ra||eOf(b.k)-eOf(a.k)||(shuffle?0:(order.get(a.k)??1e9)-(order.get(b.k)??1e9));
+  });
+  return ready;
+}
+function refreshTestScope(preserveCurrent=false){
+  if(todayMode)return;
+  const items=testScopedItems(testItems()),active=deck[idx];
+  if(preserveCurrent&&active&&(viewMode==='done'||markOf(active.k)!=='done')&&testTimeEligible(active)&&!items.some(it=>it.k===active.k))items.unshift(active);
+  testScheduleScope=items;
+}
+function advanceTestQueue(shuffle=false){
+  cancelTestReviewTimer();testFeedbackState=null;refreshTestScope();deck=testQueueReady(shuffle);idx=0;flipped=false;renderTest();
+}
+function testWaitLabel(ms){
+  const seconds=Math.max(1,Math.ceil(ms/1000));
+  if(seconds<60)return 'あと'+seconds+'秒';
+  const minutes=Math.ceil(seconds/60);if(minutes<60)return 'あと'+minutes+'分';
+  const hours=Math.ceil(minutes/60);return hours<24?'あと'+hours+'時間':'あと'+Math.ceil(hours/24)+'日';
+}
+function showTestReviewWait(state){
+  const due=state.nextDue,when=new Date(due).toLocaleString('ja-JP',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit',second:'2-digit'});
+  cardArea.innerHTML='<div class="done" id="testReviewWait" role="status" aria-live="polite"><h2>復習の時間を待っています</h2><p>復習待ち '+state.waiting.length+'件。次は <time></time> <span class="test-wait-remaining"></span></p><p>予定の時刻までは再出題しません。ほかの範囲の学習もできます。</p><button class="restart" type="button" id="testReviewCheck">予定を再確認</button></div>';
+  const node=document.getElementById('testReviewWait'),time=node.querySelector('time');time.dateTime=new Date(due).toISOString();time.textContent=when;
+  node.querySelector('.test-wait-remaining').textContent='（'+testWaitLabel(due-Date.now())+'）';
+  const epoch=testReviewEpoch;
+  const current=()=>epoch===testReviewEpoch&&mode==='test'&&node.isConnected&&document.getElementById('testReviewWait')===node;
+  document.getElementById('testReviewCheck').onclick=()=>{if(current())refreshTestSchedule();};
+  if(document.hidden)return;
+  testReviewTimer=setTimeout(()=>{if(!current())return;testReviewTimer=null;refreshTestSchedule();},Math.max(1,Math.min(60000,due-Date.now())));
+}
+function refreshTestSchedule(){
+  if(mode!=='test'){cancelTestReviewTimer();return;}
+  // Refresh filter membership without interrupting an answer that is still eligible.
+  refreshTestScope(true);
+  const currentItem=deck[idx],allowed=new Set(testReviewState().ready.map(it=>it.k));
+  if(testFeedbackCurrent(currentItem))return;
+  if(currentItem&&allowed.has(currentItem.k)){
+    deck=deck.filter(it=>allowed.has(it.k));idx=deck.indexOf(currentItem);return;
+  }
+  advanceTestQueue();
+}
+window.addEventListener('focus',refreshTestSchedule);
+window.addEventListener('pageshow',refreshTestSchedule);
+window.addEventListener('pagehide',cancelTestReviewTimer);
+document.addEventListener('visibilitychange',()=>{if(document.hidden)cancelTestReviewTimer();else refreshTestSchedule();});
+window.addEventListener('franlearn-progress-applied',event=>{
+  if(mode==='test'&&(event.detail?.scopes||[]).some(scope=>['srs','known','marks'].includes(scope)))refreshTestSchedule();
+});
+
 let testRenderToken=0,testAudioTimer=null;
 function cancelTestPlayback(){
   testRenderToken++;clearTimeout(testAudioTimer);testAudioTimer=null;
@@ -20608,45 +20699,38 @@ function testItems(){
   return filtered().filter(o=>viewMode==='done'||markOf(keyOf(o.it))!=='done').map(o=>prepareTestItem(o.it,keyOf(o.it)));
 }
 function buildTodaySession(){
-  _wonBeep=false;
-  const t=buildTodayDeck();
-  deck=t.due.concat(t.news).map(it=>prepareTestItem(it,it.k));
-  if(dir==='cloze')deck=deck.filter(it=>clozeOf(it));
-  todayTotal=deck.length;todayDueN=t.due.length;todayNewN=t.news.length;
-  idx=0;flipped=false;renderTest();
+  cancelTestReviewTimer();_wonBeep=false;testAnsweredKeys=new Set();
+  const t=buildTodayDeck();testScheduleScope=testScopedItems(t.due.concat(t.news).map(it=>prepareTestItem(it,it.k)));
+  todayTotal=testScheduleScope.length;todayDueN=t.due.length;todayNewN=t.news.length;
+  advanceTestQueue(true);
 }
 function buildDeck(){
-  _wonBeep=false;
+  cancelTestReviewTimer();_wonBeep=false;
   if(todayMode){buildTodaySession();return;}
-  deck=testItems().filter(it=>viewMode==='done'||!known[it.k]);
-  if(dir==='cloze')deck=deck.filter(it=>clozeOf(it));
-  // spaced repetition: hard (more errors) first, shuffle within tiers
-  for(let i=deck.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));const t=deck[i];deck[i]=deck[j];deck[j]=t;}
-  // 復習マーク優先 → 誤答回数の多い順
-  deck.sort((a,b)=>{const ra=markOf(a.k)==='review'?1:0,rb=markOf(b.k)==='review'?1:0;if(rb-ra)return rb-ra;return eOf(b.k)-eOf(a.k);});
-  idx=0;flipped=false;renderTest();
+  testAnsweredKeys=new Set();testScheduleScope=testScopedItems(testItems());
+  advanceTestQueue(true);
 }
 function renderTest(){
-  cancelTestPlayback();
-  if(viewMode!=='done'){
-    const currentItem=deck[idx];deck=deck.filter(it=>markOf(it.k)!=='done');
-    const nextIndex=deck.indexOf(currentItem);
-    if(nextIndex<0)flipped=false;
-    idx=nextIndex>=0?nextIndex:Math.min(idx,Math.max(0,deck.length-1));
-  }
-  const renderToken=testRenderToken;
-  const total=todayMode?todayTotal:testItems().length, learned=total-deck.length;
-  barfill.style.width=total?Math.round(learned/total*100)+'%':'0%';
-  pgtext.textContent=total?('覚えた '+learned+' / '+total+' ｜ 残り '+deck.length+(todayMode?'　（復習 '+todayDueN+'・新規 '+todayNewN+'）':'')):'';
+  cancelTestPlayback();cancelTestReviewTimer();testFeedbackState=null;refreshTestScope(true);
+  const state=testReviewState(),allowed=new Set(state.ready.map(it=>it.k)),currentItem=deck[idx];
+  deck=deck.filter(it=>allowed.has(it.k));
+  const nextIndex=deck.indexOf(currentItem);
+  if(nextIndex<0)flipped=false;
+  idx=nextIndex>=0?nextIndex:Math.min(idx,Math.max(0,deck.length-1));
+  if(!deck.length&&state.ready.length){deck=testQueueReady();idx=0;flipped=false;}
+  const renderToken=testRenderToken,total=state.all.length,answered=state.all.filter(it=>testAnsweredKeys.has(it.k)).length;
+  barfill.style.width=total?Math.round(answered/total*100)+'%':'0%';
+  pgtext.textContent=total?('今回回答済み '+answered+'件 ｜ 出題可能 '+state.ready.length+'件 ｜ 復習待ち '+state.waiting.length+'件'+(todayMode?'　（復習 '+todayDueN+'・新規 '+todayNewN+'）':'')):'';
   if(!total){cardArea.innerHTML='<div class="empty"><div class="empty-ic"><svg class="ic" viewBox="0 0 24 24" fill="currentColor"><path d="M10 4H4c-1.1 0-1.99.9-1.99 2L2 18c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V8c0-1.1-.9-2-2-2h-8l-2-2z"/></svg></div><div class="empty-t">該当する項目がありません</div><div class="empty-s">「区間」や絞り込みを広げると出題できます。</div></div>';return;}
   if(!deck.length){
+    if(state.waiting.length){showTestReviewWait(state);return;}
     if(!_wonBeep){_wonBeep=true;celebrate();}
     if(todayMode){
       cardArea.innerHTML='<div class="done"><div class="done-ic">'+I_TROPHY+'</div><h2>今日のノルマ完了！</h2><p>期日が来た復習と新規語を消化しました。続きはまた明日。<br>毎日続ければ3〜6か月でレベルアップが見えてきます。</p><button class="restart" id="rs2">'+I_LOOP+' 追加でもう1セット</button></div>';
       document.getElementById('rs2').onclick=()=>buildTodaySession();
       return;
     }
-    cardArea.innerHTML='<div class="done"><div class="done-ic">'+I_TROPHY+'</div><h2>完了！</h2><p>この範囲をすべて覚えました。</p><button class="restart" id="rs">'+I_LOOP+' もう一度（この範囲の進捗をリセット）</button></div>';
+    cardArea.innerHTML='<div class="done"><div class="done-ic">'+I_TROPHY+'</div><h2>完了！</h2><p>この範囲をすべて覚えました。</p><button class="restart" id="rs">'+I_LOOP+' もう一度（復習の予定時刻は維持）</button></div>';
     document.getElementById('rs').onclick=()=>{testItems().forEach(it=>{delete known[it.k];});sv('fl_known',known);buildDeck();};return;
   }
   const it=deck[idx];
@@ -20655,7 +20739,7 @@ function renderTest(){
   if(!flipped){
     bump(it.k); // exposure once when card first shown
     if(dir==='type'){
-      const tags='<span class="tag">'+TG+'</span><span class="tag pos">'+it.pos+'</span><span class="tag cnt2">'+I_EYE+cOf(it.k)+(eOf(it.k)?' '+I_LOOP+eOf(it.k):'')+'</span>';
+      const tags='<span class="tag">'+TG+'</span><span class="tag cnt2">'+I_EYE+cOf(it.k)+(eOf(it.k)?' '+I_LOOP+eOf(it.k):'')+'</span>';
       cardArea.innerHTML='<div class="flash" style="cursor:default">'+tags+'<div class="front jp">'+it.jp+'</div><input id="typeIn" class="typein" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="go" aria-label="フランス語のつづりを入力" placeholder="フランス語をつづりで入力">'+accentBar('typeIn')+'<div class="typefb" id="typefb" aria-live="polite"></div><div class="grade" style="max-width:340px;margin:6px auto 0"><button class="known" id="typeChk">答え合わせ</button></div></div>';
       const inp=cardArea.querySelector('#typeIn');wireAccentBar(cardArea,inp);
       const fb=cardArea.querySelector('#typefb'),btn=cardArea.querySelector('#typeChk');
@@ -20667,11 +20751,10 @@ function renderTest(){
           checked=true;wasOk=answerMatches(inp.value,it.w);inp.readOnly=true;
           if(wasOk){inp.classList.add('ok');fb.innerHTML='<span style="color:var(--green-text);font-weight:700">'+I_CHECK+' 正解！</span>　'+wordDisplay+(wordIPA?' <span class="ipa">'+wordIPA+'</span>':'')+(it.ex?'<div class="typefb-ex" lang="fr">'+it.ex+'</div>':'');sfxOk();srsPass(it.k);}
           else{inp.classList.add('ng');fb.innerHTML='正解：<b>'+wordDisplay+'</b>'+(wordIPA?' <span class="ipa">'+wordIPA+'</span>':'')+(it.ex?'<div class="typefb-ex" lang="fr">'+it.ex+'</div>':'');sfxNg();addErr(it.k);srsFail(it.k);}
-          playTestWord(it,renderToken);btn.innerHTML='次へ '+I_PLAY;btn.classList.toggle('ok',wasOk);
+          rememberTestFeedback(it,renderToken);playTestWord(it,renderToken);btn.innerHTML='次へ '+I_PLAY;btn.classList.toggle('ok',wasOk);
         }else{
-          if(wasOk){if(!todayMode){known[it.k]=1;sv('fl_known',known);}deck.splice(idx,1);}
-          else{const c=deck.splice(idx,1)[0];deck.splice(Math.min(idx+3,deck.length),0,c);}
-          if(idx>=deck.length)idx=0;flipped=false;renderTest();
+          if(wasOk&&!todayMode){known[it.k]=1;sv('fl_known',known);}
+          advanceTestQueue();
         }
       }
       btn.onclick=go;
@@ -20685,18 +20768,18 @@ function renderTest(){
       while(opts.length<4&&pool.length){const r=pool.splice(Math.floor(Math.random()*pool.length),1)[0];if(!opts.includes(r.jp))opts.push(r.jp);}
       for(let i=opts.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));const t=opts[i];opts[i]=opts[j];opts[j]=t;}
       let btns='';opts.forEach(o2=>{btns+='<button class="choicebtn">'+o2+'</button>';});
-      cardArea.innerHTML='<div class="flash" style="cursor:default"><span class="tag">'+TG+'</span><span class="tag pos">'+it.pos+'</span><span class="tag cnt2">'+I_EYE+cOf(it.k)+(eOf(it.k)?' '+I_LOOP+eOf(it.k):'')+'</span><div class="front" lang="fr">'+wordDisplay+'</div>'+(wordIPA?'<div class="frontipa">'+wordIPA+'</div>':'')+'<div class="choices">'+btns+'</div></div>';
+      cardArea.innerHTML='<div class="flash" style="cursor:default"><span class="tag">'+TG+'</span><span class="tag cnt2">'+I_EYE+cOf(it.k)+(eOf(it.k)?' '+I_LOOP+eOf(it.k):'')+'</span><div class="front" lang="fr">'+wordDisplay+'</div>'+(wordIPA?'<div class="frontipa">'+wordIPA+'</div>':'')+'<div class="choices">'+btns+'</div></div>';
       let answered=false;
       cardArea.querySelectorAll('.choicebtn').forEach(b=>{
         b.onclick=()=>{
           if(answered||!testCardCurrent(it,renderToken))return;answered=true;
           if(b.textContent===it.jp){
-            b.classList.add('ok');srsPass(it.k);sfxOk();
-            setTimeout(()=>{if(!testCardCurrent(it,renderToken))return;deck.splice(idx,1);if(idx>=deck.length)idx=0;flipped=false;renderTest();},500);
+            b.classList.add('ok');srsPass(it.k);rememberTestFeedback(it,renderToken);sfxOk();
+            setTimeout(()=>{if(!testCardCurrent(it,renderToken))return;advanceTestQueue();},500);
           }else{
-            addErr(it.k);srsFail(it.k);sfxNg();b.classList.add('ng');
+            addErr(it.k);srsFail(it.k);rememberTestFeedback(it,renderToken);sfxNg();b.classList.add('ng');
             cardArea.querySelectorAll('.choicebtn').forEach(x=>{if(x.textContent===it.jp)x.classList.add('ok');});
-            setTimeout(()=>{if(!testCardCurrent(it,renderToken))return;const c=deck.splice(idx,1)[0];deck.splice(Math.min(idx+3,deck.length),0,c);flipped=false;renderTest();},1100);
+            setTimeout(()=>{if(!testCardCurrent(it,renderToken))return;advanceTestQueue();},1100);
           }
         };
       });
@@ -20707,7 +20790,7 @@ function renderTest(){
     let inner;
     if(dir==='cloze'){const cz=clozeOf(it)||it.jp;inner='<div class="clozeq" lang="fr">'+cz+'</div><div class="frontipa">'+(it.exjp||it.jp)+'</div>';}
     else{const front=dir==='fr2jp'?wordDisplay:it.jp, cls=dir==='fr2jp'?'front':'front jp';inner='<div class="'+cls+'"'+(dir==='fr2jp'?' lang="fr"':'')+'>'+front+'</div>'+(dir==='fr2jp'&&wordIPA?'<div class="frontipa">'+wordIPA+'</div>':'');}
-    cardArea.innerHTML='<div class="flash" id="flash"><span class="tag">'+TG+'</span><span class="tag pos">'+it.pos+'</span><span class="tag cnt2">'+I_EYE+cOf(it.k)+(eOf(it.k)?' '+I_LOOP+eOf(it.k):'')+'</span>'+inner+'<div class="flipnote">タップで答え</div></div><button class="flipbtn" id="flipbtn">答えを見る</button>';
+    cardArea.innerHTML='<div class="flash" id="flash"><span class="tag">'+TG+'</span><span class="tag cnt2">'+I_EYE+cOf(it.k)+(eOf(it.k)?' '+I_LOOP+eOf(it.k):'')+'</span>'+inner+'<div class="flipnote">タップで答え</div></div><button class="flipbtn" id="flipbtn">答えを見る</button>';
     document.getElementById('flash').onclick=document.getElementById('flipbtn').onclick=()=>{if(testCardCurrent(it,renderToken))doFlip();};
     wireTestWord(it,renderToken);
     if(dir==='fr2jp')queueTestWord(it,250);
@@ -20732,9 +20815,9 @@ function renderTest(){
 function gradeCard(g,expected=deck[idx],token=testRenderToken){
   if(!flipped||!expected||!testCardCurrent(expected,token)||!Number.isInteger(g)||g<0||g>3)return;
   const it=expected;flipped=false;
-  if(g===0){addErr(it.k);srsFail(it.k);sfxNg();const c=deck.splice(idx,1)[0];deck.splice(Math.min(idx+3,deck.length),0,c);}
-  else{srsGrade(it.k,g);if(g>=2)sfxOk();if(!todayMode){known[it.k]=1;sv('fl_known',known);}deck.splice(idx,1);}
-  if(idx>=deck.length)idx=0;flipped=false;renderTest();
+  if(g===0){addErr(it.k);srsFail(it.k);sfxNg();}
+  else{srsGrade(it.k,g);if(g>=2)sfxOk();if(!todayMode){known[it.k]=1;sv('fl_known',known);}}
+  advanceTestQueue();
 }
 function perfectCard(expected=deck[idx],token=testRenderToken){
   if(!flipped||!expected||!testCardCurrent(expected,token))return;
@@ -20859,6 +20942,42 @@ document.querySelectorAll('[data-hm]').forEach(b=>b.onclick=()=>{
   hfShow();
 });
 document.querySelectorAll('[data-hp]').forEach(b=>b.onclick=()=>{viewMode=b.dataset.hp;rangeSel='all';renderAll();});
+/* Reconcile received marks without restarting an unchanged playback session. */
+let lastSyncedMarks={...marks};
+function matchesCurrentMarkView(key){return viewMode==='all'||(viewMode==='visible'?markOf(key)!=='done':markOf(key)===viewMode);}
+function refreshSyncedMarks(){
+  const keys=Object.keys(marks);
+  if(keys.length===Object.keys(lastSyncedMarks).length&&keys.every(key=>lastSyncedMarks[key]===marks[key]))return;
+  lastSyncedMarks={...marks};
+  if(isVerb()||!['learn','hf'].includes(mode))return;
+  buildFilter();
+  if(mode==='learn'){
+    if(!searchQ&&viewMode!=='all'){
+      let removed=false;
+      grid.querySelectorAll('.card[data-jp-key]').forEach(card=>{if(!matchesCurrentMarkView(card.dataset.jpKey)){card.remove();removed=true;}});
+      if(removed){
+        const remaining=grid.querySelectorAll('.card[data-jp-key]').length, count=levelhead.querySelector('[data-learn-count]');
+        if(count)count.textContent=remaining+'件';
+        if(!remaining){if(lpPlaying)lpStop();grid.innerHTML='<div class="empty"><div class="empty-t">表示中の項目はなくなりました</div><div class="empty-s">「表示を更新」で最新の一覧を表示できます。</div></div>';}
+      }
+    }
+    return;
+  }
+  const previous=hfList, current=previous[hfIdx], next=previous.slice(hfIdx+1).find(it=>matchesCurrentMarkView(it.k));
+  const kept=previous.filter(it=>matchesCurrentMarkView(it.k));
+  if(kept.length===previous.length){hfMarkUI();return;}
+  const currentIndex=kept.indexOf(current), playing=hfPlaying;
+  if(currentIndex<0)hfStop();
+  hfList=kept;
+  hfIdx=currentIndex>=0?currentIndex:next?kept.indexOf(next):hfloop.checked?0:Math.max(0,kept.length-1);
+  hfShow();hfMarkUI();
+  if(currentIndex<0&&playing){
+    if(kept.length&&(next||hfloop.checked))hfPlay();
+    else hfstage.textContent='✓ 完了';
+  }
+}
+window.addEventListener('franlearn-progress-change',event=>{if(event.detail?.storageKey==='fl_marks')lastSyncedMarks={...marks};});
+window.addEventListener('franlearn-progress-applied',event=>{if(event.detail?.scopes?.includes('marks'))refreshSyncedMarks();});
 /* floating top button */
 const topBtn=document.createElement('button');topBtn.id='topBtn';topBtn.innerHTML='<svg viewBox="0 0 24 24"><path d="M12 7.4 4.6 14.8 6 16.2l6-6 6 6 1.4-1.4z"/></svg>';topBtn.setAttribute('aria-label','上に戻る');topBtn.title='上に戻る';document.body.appendChild(topBtn);
 topBtn.onclick=()=>window.scrollTo({top:0,behavior:'smooth'});
@@ -21819,6 +21938,7 @@ window.FranSyncApp=(function(){
   window.addEventListener('franlearn-progress-applied',event=>{if(event.detail?.scopes?.some(scope=>['counts','errors','marks','known','srs','bookProgress'].includes(scope)))$('syncUpdateNotice').hidden=false;});
   $('syncRefreshView').onclick=()=>{
     if(mode==='learn'){buildFilter();renderLearn();}
+    else if(mode==='hf'){hfStop();buildFilter();hfBuild();}
     else if(mode==='book'){bookUpdateProgress();bookRenderBrowse();}
     else if(mode==='rfi'&&rfiInitialized)rfiRenderList();
     $('syncUpdateNotice').hidden=true;
