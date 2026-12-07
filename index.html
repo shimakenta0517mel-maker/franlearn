@@ -19568,7 +19568,7 @@ function _silentWav(sec){
 function kaStart(){try{if(!_ka){_ka=new Audio(_silentWav(0.5));_ka.loop=true;_ka.volume=0.001;_ka.preload='auto';}if(_ka.paused){const p=_ka.play();if(p&&p.catch)p.catch(()=>{});}}catch(e){}}
 function kaStop(){try{if(_ka)_ka.pause();}catch(e){}}
 // 実機切り分け用の診断（ビルド識別／indexロード状況／直近に実際に鳴った音源）
-const BUILD_ID='1207-1129'; // deploy-gh.ps1 が本番反映時に日時スタンプへ自動置換する
+const BUILD_ID='1207-2242'; // deploy-gh.ps1 が本番反映時に日時スタンプへ自動置換する
 let _lastSrc='—';
 function setDiag(){var e=document.getElementById('setDiag');if(!e)return;
   e.textContent='診断: ビルド '+BUILD_ID+' ／ AI音声index 仏'+audioSet.size+'・男'+audioSetM.size+'・日'+audioSetJa.size+' ／ 直近の音源: '+_lastSrc;}
@@ -19784,27 +19784,59 @@ const I_CROWN='<svg viewBox="0 0 24 24" fill="currentColor"><path d="M5 16 3 5l5
 function crownTierPct(p){return p>=100?'gold':(p>=50?'silver':(p>0?'bronze':''));}
 function allCrowns(){const out={gold:0,silver:0,bronze:0};for(const cid in DECKS){if(cid==='verb')continue;const tabs=vocabTabsFor(cid);for(const k in tabs){const its=tabs[k].items;if(!its.length)continue;let dn=0;for(const it of its){if(marks[vocabCardKey(cid,k,it)]==='done')dn++;}const t=crownTierPct(Math.round(dn/its.length*100));if(t)out[t]++;}}return out;}
 function isHidden(key){return markOf(key)==='done';}
-/* Anki式 間隔反復（SM-2: ease factor + 4段階評価） */
+/* Spaced practice: Anki-style learning steps and SM-2 review intervals.
+   Exact elapsed-time deadlines; no random fuzz or calendar-day rollover. This is not FSRS. */
 let srs=delfLoadProgress('fl_srs','srs');
-const SRS_INT=[1,3,7,14,30,60]; // 旧データ移行用
+const SRS_INT=[1,3,7,14,30,60]; // Legacy {s,d} records remain readable.
+const SRS_DAY=864e5,SRS_MAX_DAYS=36500;
 let todayMode=false, todayTotal=0, todayDueN=0, todayNewN=0;
-// 旧 {s,d} 形式からも引ける読み取り
-function _srsRead(k){const e=srs[k]||{};const ef=e.ef||2.5;
-  const reps=(e.reps!=null)?e.reps:((e.s!=null&&e.s>=0)?e.s+1:0);
-  const iv=(e.iv!=null)?e.iv:((e.s!=null&&e.s>=0)?(SRS_INT[Math.min(e.s,SRS_INT.length-1)]||1):0);
-  return {ef:ef,iv:iv,reps:reps};}
-// 純関数: 評価 g(0=もう一度,1=難しい,2=できた,3=簡単) から次の状態を計算
-function srsCalc(ef,iv,reps,g){
-  if(g===0)return {ef:Math.max(1.3,ef-0.2),iv:0,reps:0,ms:10*60*1000};
-  if(g===1){ef=Math.max(1.3,ef-0.15);iv=iv?iv*1.2:1;}
-  else if(g===2){iv=reps===0?1:(iv?iv*ef:1);}
-  else{ef=Math.min(3.0,ef+0.15);iv=reps===0?3:(iv?iv*ef*1.3:4);}
-  iv=Math.max(1,iv);
-  return {ef:ef,iv:iv,reps:reps+1,ms:Math.round(iv)*864e5};
+function _srsRead(k){
+  const raw=srs[k],e=raw&&typeof raw==='object'&&!Array.isArray(raw)?raw:{};
+  const ef=Number.isFinite(e.ef)?Math.max(1.3,Math.min(10,e.ef)):2.5;
+  const legacy=Number.isInteger(e.s)&&e.s>=0;
+  const reps=Number.isSafeInteger(e.reps)&&e.reps>=0?Math.min(e.reps,1e9):(legacy?Math.min(e.s+1,1e9):0);
+  const iv=Number.isFinite(e.iv)&&e.iv>=0?e.iv:(legacy?SRS_INT[Math.min(e.s,SRS_INT.length-1)]:0);
+  const phase=[0,1,2].includes(e.phase)?e.phase:(iv>=1?1:0);
+  const step=phase===0&&e.step===1?1:0;
+  return {ef,iv:phase===0?0:Math.max(1,Math.min(SRS_MAX_DAYS,Math.round(iv))),reps,phase,step,d:Number.isFinite(e.d)?e.d:0};
 }
-function fmtIv(d){d=Math.round(d);if(d<1)return '<1日';if(d<30)return d+'日';if(d<365)return Math.max(1,Math.round(d/30))+'か月';return (d/365).toFixed(1)+'年';}
-function srsLabel(k,g){const r=_srsRead(k);const n=srsCalc(r.ef,r.iv,r.reps,g);return g===0?'10分':fmtIv(n.iv);}
-function srsGrade(k,g){const r=_srsRead(k);const n=srsCalc(r.ef,r.iv,r.reps,g);srs[k]={ef:n.ef,iv:n.iv,reps:n.reps,d:Date.now()+n.ms};sv('fl_srs',srs);if(mode==='test')testAnsweredKeys.add(k);}
+// Pure calculation: g=0 Again, 1 Hard, 2 Good, 3 Easy.
+function srsCalc(r,g,now=Date.now()){
+  if(!Number.isInteger(g)||g<0||g>3)throw Error('復習の評価が正しくありません。');
+  const next={ef:r.ef,iv:r.iv,reps:Math.min(1e9,r.reps+1),phase:r.phase,step:r.step};
+  const review=(days,ef=r.ef)=>({...next,ef,iv:Math.min(SRS_MAX_DAYS,Math.max(1,Math.round(days))),phase:1,step:0,ms:Math.min(SRS_MAX_DAYS,Math.max(1,Math.round(days)))*SRS_DAY});
+  if(r.phase===0){
+    if(g===3)return review(4);
+    if(g===0)return {...next,iv:0,step:0,ms:60000};
+    if(g===1)return {...next,iv:0,ms:r.step===0?330000:600000};
+    return r.step===0?{...next,iv:0,step:1,ms:600000}:review(1);
+  }
+  if(r.phase===2){
+    if(g===0||g===1)return {...next,step:0,ms:g===0?600000:900000};
+    return review(r.iv+(g===3?1:0));
+  }
+  if(g===0)return {...next,ef:Math.max(1.3,r.ef-0.2),iv:1,phase:2,step:0,ms:600000};
+  const daysLate=r.d>0?Math.max(0,Math.floor((now-r.d)/SRS_DAY)):0;
+  const bound=(days,min)=>Math.min(SRS_MAX_DAYS,Math.max(min,Math.round(days)));
+  const hard=bound(r.iv*1.2,r.iv+1);
+  const good=bound((r.iv+daysLate/2)*r.ef,hard+1);
+  const easy=bound((r.iv+daysLate)*r.ef*1.3,good+1);
+  if(g===1)return review(hard,Math.max(1.3,r.ef-0.15));
+  if(g===2)return review(good);
+  return review(easy,Math.min(10,r.ef+0.15));
+}
+function fmtIv(d){return Math.max(1,Math.round(d)).toLocaleString('ja-JP')+'日';}
+function srsDelayLabel(ms){
+  if(ms>=SRS_DAY)return fmtIv(ms/SRS_DAY);
+  const seconds=Math.round(ms/1000),minutes=Math.floor(seconds/60),rest=seconds%60;
+  return minutes?(minutes+'分'+(rest?rest+'秒':'')):seconds+'秒';
+}
+function srsLabel(k,g){return srsDelayLabel(srsCalc(_srsRead(k),g).ms);}
+function srsGrade(k,g,planned){
+  const n=planned||srsCalc(_srsRead(k),g);
+  srs[k]={ef:n.ef,iv:n.iv,reps:n.reps,d:Date.now()+n.ms,phase:n.phase,step:n.step};
+  sv('fl_srs',srs);if(mode==='test')testAnsweredKeys.add(k);
+}
 function srsPass(k){srsGrade(k,2);}
 function srsFail(k){srsGrade(k,0);}
 function isDue(k){const e=srs[k];return !!e&&Number.isFinite(e.d)&&e.d<=Date.now();}
@@ -21026,11 +21058,11 @@ function jumpTo(cid,tk,word){
 }
 
 /* ---------- TEST ---------- */
-let deck=[], idx=0, flipped=false, dir='fr2jp', _wonBeep=false;
+let deck=[], idx=0, flipped=false, dir='fr2jp', _wonBeep=false,testGradeChoices=null;
 
 // The persistent SRS deadline is the sole time gate. Old known-only records retain their legacy behavior.
 let testReviewTimer=null,testReviewEpoch=0,testScheduleScope=[],testAnsweredKeys=new Set(),testFeedbackState=null;
-function testSrsFingerprint(key){const e=srs[key]||{};return ['ef','iv','reps','d','s'].map(field=>e[field]??null).join('|');}
+function testSrsFingerprint(key){const e=srs[key]||{};return ['ef','iv','reps','d','s','phase','step'].map(field=>e[field]??null).join('|');}
 function rememberTestFeedback(it,token){testFeedbackState={it,token,srs:testSrsFingerprint(it.k)};}
 function testFeedbackCurrent(it){return !!it&&testFeedbackState?.it===it&&testFeedbackState.token===testRenderToken&&testFeedbackState.srs===testSrsFingerprint(it.k)&&(viewMode==='done'||markOf(it.k)!=='done');}
 function cancelTestReviewTimer(){testReviewEpoch++;clearTimeout(testReviewTimer);testReviewTimer=null;}
@@ -21114,7 +21146,7 @@ window.addEventListener('franlearn-progress-applied',event=>{
 
 let testRenderToken=0,testAudioTimer=null;
 function cancelTestPlayback(){
-  testRenderToken++;clearTimeout(testAudioTimer);testAudioTimer=null;
+  testGradeChoices=null;testRenderToken++;clearTimeout(testAudioTimer);testAudioTimer=null;
   audioStop();if(synth)synth.cancel();
 }
 function testCardCurrent(it,token){return mode==='test'&&deck[idx]===it&&testRenderToken===token;}
@@ -21298,8 +21330,10 @@ function renderTest(){
     wireTestWord(it,renderToken);
     if(dir==='fr2jp')queueTestWord(it,250);
   }else{
+    const gradeTime=Date.now(),gradeState=_srsRead(it.k);
+    testGradeChoices={it,token:renderToken,fingerprint:testSrsFingerprint(it.k),plans:[0,1,2,3].map(g=>srsCalc(gradeState,g,gradeTime))};
     const GR=[['0','もう一度','1'],['1','難しい','2'],['2','できた','3'],['3','簡単','4']];
-    const gradeBtns=GR.map(([g,lbl,kc])=>'<button class="gbtn" data-g="'+g+'">'+lbl+'<span class="iv">'+srsLabel(it.k,Number(g))+'</span><span class="kc">'+kc+'</span></button>').join('')+'<button type="button" class="gbtn perfect" id="testPerfect" title="完璧として通常の学習・出題から外す">完璧<span class="iv">学習済み</span><span class="kc">5</span></button>';
+    const gradeBtns=GR.map(([g,lbl,kc])=>'<button class="gbtn" data-g="'+g+'">'+lbl+'<span class="iv">'+srsDelayLabel(testGradeChoices.plans[Number(g)].ms)+'</span><span class="kc">'+kc+'</span></button>').join('')+'<button type="button" class="gbtn perfect" id="testPerfect" title="完璧として通常の学習・出題から外す">完璧<span class="iv">学習済み</span><span class="kc">5</span></button>';
     cardArea.innerHTML='<div class="flash revealed"><span class="tag">'+TG+'</span><span class="tag pos">'+it.pos+'</span><div class="front" lang="fr">'+wordDisplay+'</div>'+(wordIPA?'<div class="frontipa">'+wordIPA+'</div>':'')+'<div class="answer"><div class="ansmain">'+it.jp+'</div><div class="test-example-row"><button type="button" class="ansex test-example" lang="fr" aria-label="例文を再生" aria-pressed="false"></button><button type="button" class="test-example-copy" aria-label="フランス語の例文を全文コピー">コピー</button></div><span class="test-copy-status" role="status" aria-live="polite" aria-atomic="true"></span><div class="ansexjp"></div><span class="test-example-source"></span><p class="test-example-status" role="status" aria-live="polite"></p></div></div><div class="grade4">'+gradeBtns+'</div><div class="swipehint">キー 1〜4で採点・5で完璧／スワイプ（← もう一度 ｜ できた →）</div>';
     appendWordLinks(cardArea.querySelector('.flash.revealed'),it.k);appendMenuSource(cardArea.querySelector('.flash.revealed'),it.k);
     wireTestWord(it,renderToken);
@@ -21317,9 +21351,11 @@ function renderTest(){
 }
 function gradeCard(g,expected=deck[idx],token=testRenderToken){
   if(!flipped||!expected||!testCardCurrent(expected,token)||!Number.isInteger(g)||g<0||g>3)return;
-  const it=expected;flipped=false;
-  if(g===0){addErr(it.k);srsFail(it.k);sfxNg();}
-  else{srsGrade(it.k,g);if(g>=2)sfxOk();if(!todayMode){known[it.k]=1;sv('fl_known',known);}}
+  const choices=testGradeChoices;
+  if(!choices||choices.it!==expected||choices.token!==token||choices.fingerprint!==testSrsFingerprint(expected.k)){renderTest();return;}
+  const it=expected,planned=choices.plans[g];flipped=false;
+  if(g===0){addErr(it.k);srsGrade(it.k,g,planned);sfxNg();}
+  else{srsGrade(it.k,g,planned);if(g>=2)sfxOk();if(!todayMode){known[it.k]=1;sv('fl_known',known);}}
   advanceTestQueue();
 }
 function perfectCard(expected=deck[idx],token=testRenderToken){
@@ -22431,7 +22467,8 @@ window.FranSyncApp=(function(){
         if(!['done','review'].includes(item)||!bookAll.some(x=>x.item.id===key))throw Error('書籍の学習状態が正しくありません。');
       }else if(kind==='srs'){
         if(!item||typeof item!=='object'||Array.isArray(item))throw Error('復習予定の形式が正しくありません。');
-        if(Object.keys(item).some(k=>!['ef','iv','reps','d','s'].includes(k))||Object.values(item).some(v=>typeof v!=='number'||!Number.isFinite(v)))throw Error('復習予定の値が正しくありません。');
+        if(Object.keys(item).some(k=>!['ef','iv','reps','d','s','phase','step'].includes(k))||Object.values(item).some(v=>typeof v!=='number'||!Number.isFinite(v)))throw Error('復習予定の値が正しくありません。');
+        if(('phase' in item||'step' in item)&&(![0,1,2].includes(item.phase)||![0,1].includes(item.step)||(item.phase!==0&&item.step!==0)))throw Error('復習の段階が正しくありません。');
       }else if(kind==='rfiNote'){
         if(typeof item!=='string'||item.length>12000)throw Error('RFIメモの形式が正しくありません。');
       }else if(kind==='rfiPosition'){
@@ -22669,8 +22706,11 @@ window.FRANLEARN_FIREBASE_CONFIG={"apiKey":"AIzaSyASNG8lppj9Gg5EsgP55NcSB1jm08Qd
           const step=integer(value.s,-1,1000000000,'legacy SRS step');
           return {s:step,d:integer(value.d,0,864e13,'SRS due date')};
         }
-        exact(value,['ef','iv','reps','d'],'SRS value');
-        return {ef:finite(value.ef,1,10,'SRS ease'),iv:finite(value.iv,0,1e9,'SRS interval'),reps:integer(value.reps,0,1e9,'SRS repetitions'),d:integer(value.d,0,864e13,'SRS due date')};
+        const staged=own(value,'phase')||own(value,'step');
+        exact(value,staged?['ef','iv','reps','d','phase','step']:['ef','iv','reps','d'],'SRS value');
+        const out={ef:finite(value.ef,1,10,'SRS ease'),iv:finite(value.iv,0,1e9,'SRS interval'),reps:integer(value.reps,0,1e9,'SRS repetitions'),d:integer(value.d,0,864e13,'SRS due date')};
+        if(staged){out.phase=integer(value.phase,0,2,'SRS phase');out.step=integer(value.step,0,1,'SRS learning step');if(out.phase!==0&&out.step!==0)fail('invalid SRS learning step');}
+        return out;
       }
       default:fail('unhandled kind');
     }
