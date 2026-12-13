@@ -871,6 +871,16 @@ body.dark .daily-history{--daily-history-accent:#8fb8e8}
 .daily-history-today{background:rgba(0,85,164,.055)}
 .daily-history-today th:first-child{box-shadow:inset 3px 0 var(--daily-history-accent);padding-left:8px;font-weight:700}
 body.dark .daily-history-today{background:rgba(120,176,255,.09)}
+.daily-history-grades-heading{margin:12px 0 6px;font-size:12px;color:var(--ink)}
+.daily-history-grades{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin:0;text-align:center}
+.daily-history-grades>div{min-width:0;padding:8px 3px;border:1px solid var(--line);border-radius:8px;background:var(--card)}
+.daily-history-grades dt{font-size:11px;font-weight:600;line-height:1.5;color:var(--muted)}
+.daily-history-grades dd{margin:4px 0 0;font-size:19px;font-weight:750;color:var(--daily-history-accent);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.daily-history-grade-label{display:block;margin-bottom:5px;text-align:left;font-size:10px;color:var(--muted)}
+.daily-history-table .daily-history-grade-row td{padding:5px 5px 10px}
+.daily-history-grade-row .daily-history-grades>div{padding:5px 2px}
+.daily-history-grade-row .daily-history-grades dd{font-size:15px;margin-top:3px}
+
 @media(min-width:640px){.daily-history-summary dd{font-size:25px}.daily-history-summary .daily-history-total-time{font-size:21px}.daily-history-navigation{max-width:440px}.daily-history-table th,.daily-history-table td{padding:9px 12px}.daily-history-table,.daily-history-table .daily-history-duration{font-size:13px}}
 
 </style>
@@ -21948,7 +21958,7 @@ function _silentWav(sec){
 function kaStart(){try{if(!_ka){_ka=new Audio(_silentWav(0.5));_ka.loop=true;_ka.volume=0.001;_ka.preload='auto';}if(_ka.paused){const p=_ka.play();if(p&&p.catch)p.catch(()=>{});}}catch(e){}}
 function kaStop(){try{if(_ka)_ka.pause();}catch(e){}}
 // 実機切り分け用の診断（ビルド識別／indexロード状況／直近に実際に鳴った音源）
-const BUILD_ID='1213-1100'; // deploy-gh.ps1 が本番反映時に日時スタンプへ自動置換する
+const BUILD_ID='1213-2215'; // deploy-gh.ps1 が本番反映時に日時スタンプへ自動置換する
 let _lastSrc='—';
 function setDiag(){var e=document.getElementById('setDiag');if(!e)return;
   e.textContent='診断: ビルド '+BUILD_ID+' ／ AI音声index 仏'+audioSet.size+'・男'+audioSetM.size+'・日'+audioSetJa.size+' ／ 直近の音源: '+_lastSrc;}
@@ -22165,17 +22175,24 @@ function historyDay(iso){
   const parts=iso.split('-').map(Number),legacy=parts[0]+'-'+parts[1]+'-'+parts[2];
   const seconds=Math.max(0,Number(timeData[legacy])||0,Number(timeData[iso])||0);
   const activity=window.FranActivity?.summary(iso);
-  return {seconds,flips:activity?.flips??null,perfect:activity?.perfect??null};
+  return {seconds,flips:activity?.flips??null,perfect:activity?.perfect??null,grades:window.FranGrades?.summary(iso)??null};
 }
 function recordDailyActivity(kind,key){
   const operation=kind==='perfect'?'recordPerfect':'recordFlip';
   window.FranActivity[operation](historyLocalDay(),key).catch(error=>console.warn('Activity record:',error));
 }
+function recordDailyGrade(g,key){
+  window.FranGrades.recordGrade(historyLocalDay(),key,g).catch(error=>console.warn('Grade history:',error));
+}
 function refreshDailyHistoryStatus(){
-  const element=document.getElementById('dailyHistoryStatus'),status=window.FranActivity?.status();
+  const element=document.getElementById('dailyHistoryStatus');
   if(!element)return;
-  const show=status&&['starting','error','account-mismatch','offline'].includes(status.phase);
-  element.hidden=!show;element.textContent=show?status.message:'';
+  const messages=[];
+  for(const [label,store] of [['学習記録',window.FranActivity],['採点記録',window.FranGrades]]){
+    const status=store?.status();
+    if(status&&['starting','error','account-mismatch','offline'].includes(status.phase))messages.push(label+'：'+status.message);
+  }
+  element.hidden=!messages.length;element.textContent=messages.join(' ');
 }
 function refreshDailyHistoryRecords(){
   refreshDailyHistoryToday();refreshDailyHistoryStatus();
@@ -22760,6 +22777,7 @@ function highlightTeststyle(){if(teststyle){let act=null;teststyle.querySelector
 const statsPanel=document.createElement('div');statsPanel.id='statsPanel';statsPanel.className='tocpanel hide';
 document.body.insertBefore(statsPanel,document.getElementById('tabs'));
 window.addEventListener('franlearn-activity-change',()=>{if(!statsPanel.classList.contains('hide'))refreshDailyHistoryRecords();});
+window.addEventListener('franlearn-grades-change',()=>{if(!statsPanel.classList.contains('hide'))refreshDailyHistoryRecords();});
 function toggleStats(){
   tocPanel.classList.add('hide');
   if(statsPanel.classList.contains('hide')){buildStats();statsPanel.classList.remove('hide');}
@@ -22786,6 +22804,11 @@ function levelInfo(done){var ci=-1;for(var i=0;i<LEVELS.length;i++){if(done>=LEV
 // Daily history UI only. Dependencies: historyLocalDay(), historyDay(iso), buildStats().
 // Add buildDailyHistory() to the stats HTML and call wireDailyHistory() after rendering.
 let dailyHistorySelectedMonth = '';
+const DAILY_GRADE_LABELS=[['again','もう一度'],['hard','難しい'],['good','できた'],['easy','簡単']];
+function dailyHistoryGrades(grades,label){
+  return '<dl class="daily-history-grades" aria-label="'+label+'">'+DAILY_GRADE_LABELS.map(([key,text])=>
+    '<div><dt>'+text+'</dt><dd data-daily-grade="'+key+'">'+dailyHistoryCount(grades?.[key],'回')+'</dd></div>').join('')+'</dl>';
+}
 
 function dailyHistoryMonthParts(value){
   if(typeof value!=='string'||!/^\d{4}-(0[1-9]|1[0-2])$/.test(value))return null;
@@ -22833,7 +22856,9 @@ function dailyHistoryRows(selected,today,todayData){
     rows+='<tr data-daily-history-date="'+iso+'"'+(isToday?' class="daily-history-today"':'')+'>'+
       '<th scope="row"><time datetime="'+iso+'"'+(isToday?' aria-current="date"':'')+'>'+month+'/'+day+'<span class="daily-history-weekday">（'+weekday+'）</span></time></th>'+
       '<td data-daily-history-value="flips">'+dailyHistoryCount(data.flips)+'</td><td data-daily-history-value="perfect">'+dailyHistoryCount(data.perfect)+'</td>'+
-      '<td class="daily-history-duration" data-daily-history-value="seconds">'+dailyHistoryDuration(data.seconds)+'</td></tr>';
+      '<td class="daily-history-duration" data-daily-history-value="seconds">'+dailyHistoryDuration(data.seconds)+'</td></tr>'+
+      '<tr data-daily-history-grade-date="'+iso+'" class="daily-history-grade-row'+(isToday?' daily-history-today':'')+'"><td colspan="4">'+
+      '<span class="daily-history-grade-label">採点回数</span>'+dailyHistoryGrades(data.grades,month+'月'+day+'日の採点回数')+'</td></tr>';
   }
   return rows;
 }
@@ -22853,7 +22878,8 @@ function buildDailyHistory(){
       '<div><dt>めくった回数</dt><dd data-daily-history-summary="flips">'+dailyHistoryCount(todayData.flips,'回')+'</dd></div>'+
       '<div><dt>完璧にした語</dt><dd data-daily-history-summary="perfect">'+dailyHistoryCount(todayData.perfect,'語')+'</dd></div>'+
       '<div><dt>学習時間</dt><dd class="daily-history-total-time" data-daily-history-summary="seconds">'+dailyHistoryDuration(todayData.seconds)+'</dd></div></dl>'+
-    '<p class="daily-history-note" id="dailyHistoryNote">同じ語でも、めくる・答え合わせのたびに1回。完璧は同じ日・同じ語で1語とし、解除後も記録は残ります。「—」は記録開始前です。</p>'+
+    '<h4 class="daily-history-grades-heading">今日の採点</h4><div data-daily-history-grade-summary>'+dailyHistoryGrades(todayData.grades,'今日の採点回数')+'</div>'+
+    '<p class="daily-history-note" id="dailyHistoryNote">同じ語でも、めくる・答え合わせのたびに1回。採点も評価を確定するたびに1回ずつ数えます。完璧は同じ日・同じ語で1語とし、解除後も記録は残ります。採点回数は今回の更新後から記録します。「—」は記録開始前です。</p>'+
     '<div class="daily-history-month-heading"><h3>日別の記録</h3><button type="button" id="dailyHistoryCurrent"'+(selected===currentMonth?' disabled':'')+'>今月へ</button></div>'+
     '<label class="daily-history-month-label" for="dailyHistoryMonth">表示する月</label>'+
     '<div class="daily-history-navigation">'+
@@ -22878,6 +22904,7 @@ function refreshDailyHistoryToday(){
   update('[data-daily-history-summary="flips"]',dailyHistoryCount(data.flips,'回'));
   update('[data-daily-history-summary="perfect"]',dailyHistoryCount(data.perfect,'語'));
   update('[data-daily-history-summary="seconds"]',dailyHistoryDuration(data.seconds));
+  for(const [key] of DAILY_GRADE_LABELS)update('[data-daily-history-grade-summary] [data-daily-grade="'+key+'"]',dailyHistoryCount(data.grades?.[key],'回'));
   if(dayChanged||monthClamped){
     const body=section.querySelector('tbody');
     if(body)body.innerHTML=dailyHistoryRows(dailyHistorySelectedMonth,today,data);
@@ -22886,6 +22913,7 @@ function refreshDailyHistoryToday(){
     update(prefix+'[data-daily-history-value="flips"]',dailyHistoryCount(data.flips));
     update(prefix+'[data-daily-history-value="perfect"]',dailyHistoryCount(data.perfect));
     update(prefix+'[data-daily-history-value="seconds"]',dailyHistoryDuration(data.seconds));
+    for(const [key] of DAILY_GRADE_LABELS)update('[data-daily-history-grade-date="'+today+'"] [data-daily-grade="'+key+'"]',dailyHistoryCount(data.grades?.[key],'回'));
   }
   const input=document.getElementById('dailyHistoryMonth');
   if(input){input.max=currentMonth;if(monthClamped)input.value=dailyHistorySelectedMonth;}
@@ -22968,19 +22996,21 @@ function buildStats(){
   if(gb)gb.onclick=()=>{const cur=Number(ls('fl_goal','150'))||150;const v=prompt('週間目標を分で入力（例: 150）',cur);const n=Number(v);if(n>0){sv('fl_goal',n);buildStats();}};
   // 端末間の引き継ぎ: ファイル保存/読み込みが主経路（巨大な進捗でもiOSのprompt切り詰めに影響されない）。
   // v2でSRS(復習予定)も含める。v1文字列バックアップも読み込み互換。
-  const exportPayload=async()=>JSON.stringify({v:2,counts:counts,errors:errors,known:known,marks:marks,srs:srs,time:timeData,goal:ls('fl_goal','150'),bookProgress:bookProgress,activity:window.FranActivity?await window.FranActivity.exportData():undefined});
+  const exportPayload=async()=>JSON.stringify({v:2,counts:counts,errors:errors,known:known,marks:marks,srs:srs,time:timeData,goal:ls('fl_goal','150'),bookProgress:bookProgress,activity:window.FranActivity?await window.FranActivity.exportData():undefined,grades:window.FranGrades?await window.FranGrades.exportData():undefined});
   const importProgress=async(v)=>{
     if(window.FranCloud?.isBound()){alert('端末間同期を利用中は、ファイルで学習記録を上書きできません。バックアップの保存は利用できます。');return false;}
     const applyImport=async(checkUnbound=async()=>{})=>{
     const guard=()=>{if(window.FranCloud?.isBound()){const e=Error('端末間同期を利用中は、ファイルで学習記録を上書きできません。');e.userMessage=e.message;throw e;}};
     try{const d2=JSON.parse(v);
       await checkUnbound();guard();
-      if(Object.prototype.hasOwnProperty.call(d2,'activity')){
-        if(!window.FranActivity||!await window.FranActivity.whenReady())throw Error('履歴を読み込めませんでした。');
-        await checkUnbound();guard();
-        window.FranActivity.validateImport(d2.activity);
-        await window.FranActivity.importData(d2.activity,guard);
-        await checkUnbound();guard();
+      const histories=[];
+      for(const [field,store] of [['activity',window.FranActivity],['grades',window.FranGrades]]){
+        if(!Object.prototype.hasOwnProperty.call(d2,field))continue;
+        if(!store||!await store.whenReady())throw Error('履歴を読み込めませんでした。');
+        await checkUnbound();guard();store.validateImport(d2[field]);histories.push([store,d2[field]]);
+      }
+      for(const [store,data] of histories){
+        await checkUnbound();guard();await store.importData(data,guard);await checkUnbound();guard();
       }
       if(d2.counts){counts=delfNormalizeProgress(d2.counts,'counts');sv('fl_counts',counts);}
       if(d2.errors){errors=delfNormalizeProgress(d2.errors,'errors');sv('fl_errors',errors);}
@@ -23916,6 +23946,7 @@ function gradeCard(g,expected=deck[idx],token=testRenderToken){
   const it=expected,planned=choices.plans[g];flipped=false;
   if(g===0){addErr(it.k);srsGrade(it.k,g,planned);sfxNg();}
   else{srsGrade(it.k,g,planned);if(g>=2)sfxOk();if(!todayMode){known[it.k]=1;sv('fl_known',known);}}
+  recordDailyGrade(g,it.k);
   advanceTestQueue();
 }
 function perfectCard(expected=deck[idx],token=testRenderToken){
@@ -25089,7 +25120,7 @@ window.FranSyncApp=(function(){
     return snapshot();
   }
   async function backup(){
-    const payload={v:3,createdAt:new Date().toISOString(),...snapshot(),goal:ls('fl_goal','150'),dailyGoal:ls('fl_dgoal','10'),activity:window.FranActivity?await window.FranActivity.exportData():undefined};
+    const payload={v:3,createdAt:new Date().toISOString(),...snapshot(),goal:ls('fl_goal','150'),dailyGoal:ls('fl_dgoal','10'),activity:window.FranActivity?await window.FranActivity.exportData():undefined,grades:window.FranGrades?await window.FranGrades.exportData():undefined};
     const blob=new Blob([JSON.stringify(payload,null,2)],{type:'application/json'}),url=URL.createObjectURL(blob);
     const a=document.createElement('a');a.href=url;a.download='franlearn-progress-'+new Date().toISOString().replace(/[:.]/g,'-')+'.json';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
     return payload;
@@ -25578,7 +25609,7 @@ window.FRANLEARN_FIREBASE_CONFIG={"apiKey":"AIzaSyASNG8lppj9Gg5EsgP55NcSB1jm08Qd
   }
   async function connect(input,options={}){
     const config=checkedConfig(input),Core=root.FranSyncCore;
-    if(options.collection!==undefined&&!['records','activityRecords'].includes(options.collection))throw failure('invalid-config','同期先が正しくありません。');
+    if(options.collection!==undefined&&!['records','activityRecords','gradeRecords'].includes(options.collection))throw failure('invalid-config','同期先が正しくありません。');
     const recordCollection=options.collection||'records',activityCollection=recordCollection==='activityRecords';
     if(!Core?.validate||!Core?.merge)throw failure('invalid-config','同期に必要な機能を読み込めませんでした。');
     const [App,Auth,DB]=await loadSDK();
@@ -25598,7 +25629,7 @@ window.FRANLEARN_FIREBASE_CONFIG={"apiKey":"AIzaSyASNG8lppj9Gg5EsgP55NcSB1jm08Qd
       function recordRef(uid,id){return DB.doc(db,'users',uid,recordCollection,id);}
       function recordsRef(uid){return DB.collection(db,'users',uid,recordCollection);}
       function record(value,id){
-        let valid;try{valid=Core.validate(value);if(activityCollection)valid=root.FranActivityFactory.validateRecord(valid,Core);}catch{throw failure('invalid-data','同期する学習記録を確認できませんでした。記録は保持されています。');}
+        let valid;try{valid=Core.validate(value);if(activityCollection)valid=root.FranActivityFactory.validateRecord(valid,Core);else if(recordCollection==='gradeRecords')valid=root.FranGradesFactory.validateRecord(valid,Core);}catch{throw failure('invalid-data','同期する学習記録を確認できませんでした。記録は保持されています。');}
         if(id!==undefined&&Core.id(valid.kind,valid.key)!==id)throw failure('invalid-data','クラウドの学習記録の識別情報が一致しません。');
         return valid;
       }
@@ -25938,11 +25969,11 @@ window.FRANLEARN_FIREBASE_CONFIG={"apiKey":"AIzaSyASNG8lppj9Gg5EsgP55NcSB1jm08Qd
   root.FranCloudFactory=Object.freeze({create});
 })(globalThis);
 
-/* Daily activity has its own database and cloud collection. Existing progress
-   kinds and maps never contain activity records. Counters always start at zero. */
+/* Daily activity and accepted test grades use independent databases and cloud
+   collections. Shared storage preserves journal idempotency and counter merges.
+   Existing activity records and Core progress kinds remain unchanged. */
 (function(root){
   'use strict';
-  const DB_NAME='franlearn-activity-v1',JOURNAL='fl_activity_journal_v1_',CHANNEL='franlearn-activity-v1';
   const own=(o,k)=>Object.prototype.hasOwnProperty.call(o,k);
   const clone=v=>JSON.parse(JSON.stringify(v));
   function isoDay(value){
@@ -25958,7 +25989,7 @@ window.FRANLEARN_FIREBASE_CONFIG={"apiKey":"AIzaSyASNG8lppj9Gg5EsgP55NcSB1jm08Qd
     return {projectId:v.projectId,uid:v.uid};
   }
   const sameOwner=(a,b)=>!!a&&!!b&&a.uid===b.uid&&a.projectId===b.projectId;
-  function validateRecord(input,core=root.FranSyncCore){
+  function validateActivityRecord(input,core=root.FranSyncCore){
     const r=core.validate(input);
     if(r.kind==='counts'&&/^flip\|\d{4}-\d{2}-\d{2}$/.test(r.key)){
       isoDay(r.key.slice(5));
@@ -25970,18 +26001,33 @@ window.FRANLEARN_FIREBASE_CONFIG={"apiKey":"AIzaSyASNG8lppj9Gg5EsgP55NcSB1jm08Qd
     }else throw Error('履歴の形式が正しくありません。');
     return r;
   }
-  function create(options={}){
+  function validateGradeRecord(input,core=root.FranSyncCore){
+    const r=core.validate(input);
+    if(r.kind==='counts'&&/^grade\|\d{4}-\d{2}-\d{2}\|[0-3]$/.test(r.key)){
+      isoDay(r.key.slice(6,16));
+      if(r.base!==0||Object.values(r.parts).some(p=>p.n!==0))throw Error('テスト評価の回数が正しくありません。');
+    }else if(r.kind==='known'&&r.value===true&&/^grade-start\|\d{4}-\d{2}-\d{2}$/.test(r.key)){
+      isoDay(r.key.slice(12));
+    }else throw Error('テスト評価の形式が正しくありません。');
+    return r;
+  }
+  function create(options={},gradeMode=false){
+    const DB_NAME=gradeMode?'franlearn-grades-v1':'franlearn-activity-v1';
+    const JOURNAL=gradeMode?'fl_grades_journal_v1_':'fl_activity_journal_v1_',CHANNEL=DB_NAME;
+    const collection=gradeMode?'gradeRecords':'activityRecords',changeEvent=gradeMode?'franlearn-grades-change':'franlearn-activity-change';
+    const startType=gradeMode?'grade-start':'start',startPrefix=startType+'|';
+    const validateRecord=gradeMode?validateGradeRecord:validateActivityRecord;
     const core=options.core||root.FranSyncCore,storage=options.storage||root.localStorage,events=options.events||root;
     const indexedDB=options.indexedDB||root.indexedDB,config=options.config===undefined?root.FRANLEARN_FIREBASE_CONFIG:options.config;
     const now=options.now||Date.now,dayNow=options.day||localDay;
     const actor=options.actor||root.crypto.randomUUID().replace(/-/g,''),name=options.name||DB_NAME;
-    const factory=options.transportFactory||((c)=>root.FranFirebase.connect(c,{collection:'activityRecords'}));
+    const factory=options.transportFactory||((c)=>root.FranFirebase.connect(c,{collection}));
     const accountGuard=options.accountGuard||(()=>root.FranCloud?.activityAccount?.()||{ready:false,binding:null});
     let db=null,queue=Promise.resolve(),sequence=0,records=new Map(),owner=null,clock=null,closed=false;
     let transport=null,connecting=null,user=null,unsubscribe=null,authStop=null,epoch=0,syncJob=null,timer=null,channel=null,hydrated=false;
     let state={ready:false,phase:'starting',message:'履歴を読み込んでいます。',lastSynced:null},lastAccountSignal='';
     function emit(phase=state.phase,message=state.message,day=null){
-      state={...state,phase,message};events.dispatchEvent(new CustomEvent('franlearn-activity-change',{detail:{...state,day}}));
+      state={...state,phase,message};events.dispatchEvent(new CustomEvent(changeEvent,{detail:{...state,day}}));
     }
     function fail(error){
       const mismatch=error?.code==='activity/account-mismatch';
@@ -26021,11 +26067,12 @@ window.FRANLEARN_FIREBASE_CONFIG={"apiKey":"AIzaSyASNG8lppj9Gg5EsgP55NcSB1jm08Qd
       return loaded;
     }
     function eventRecord(event){
-      if(!event||event.v!==1||!['flip','perfect','start'].includes(event.type)||typeof event.actor!=='string'||!Number.isSafeInteger(event.sequence)||event.sequence<1||event.id!==event.actor+'_'+event.sequence)throw Error('保存待ちの履歴を確認できませんでした。');
+      if(!event||event.v!==1||!(gradeMode?['grade','grade-start']:['flip','perfect','start']).includes(event.type)||typeof event.actor!=='string'||!Number.isSafeInteger(event.sequence)||event.sequence<1||event.id!==event.actor+'_'+event.sequence)throw Error('保存待ちの履歴を確認できませんでした。');
       core.nextStamp(null,null,event.actor,0);isoDay(event.day);ownerValue(event.owner);
-      if(event.type!=='start'&&(typeof event.cardKey!=='string'||!event.cardKey))throw Error('履歴の単語が正しくありません。');
-      if(event.type!=='start')core.id('known',event.cardKey);
-      const kind=event.type==='flip'?'counts':'known',key=event.type+'|'+event.day+(event.type==='perfect'?'|'+event.cardKey:'');
+      if(event.type!==startType&&(typeof event.cardKey!=='string'||!event.cardKey))throw Error('履歴の単語が正しくありません。');
+      if(event.type!==startType)core.id('known',event.cardKey);
+      if(event.type==='grade'&&(!Number.isInteger(event.grade)||event.grade<0||event.grade>3))throw Error('テスト評価が正しくありません。');
+      const kind=(event.type==='flip'||event.type==='grade')?'counts':'known',key=event.type+'|'+event.day+(event.type==='perfect'?'|'+event.cardKey:event.type==='grade'?'|'+event.grade:'');
       core.id(kind,key);return {kind,key};
     }
     async function applyEvent(event){
@@ -26043,8 +26090,8 @@ window.FRANLEARN_FIREBASE_CONFIG={"apiKey":"AIzaSyASNG8lppj9Gg5EsgP55NcSB1jm08Qd
           const next=core.update(previous,kind==='counts'?core.value(previous)+1:true,event.actor,stamp);
           validateRecord(next,core);s.records.put({id,record:next,dirty:true});
           s.meta.put({key:'clock',value:stamp});s.meta.put({key:'event:'+event.actor,value:event.sequence});
-          if(event.type!=='start'){
-            const startKey='start|'+event.day,startId=core.id('known',startKey);
+          if(event.type!==startType){
+            const startKey=startPrefix+event.day,startId=core.id('known',startKey);
             s.records.get(startId).onsuccess=safe(e=>{if(!e.target.result){const startRecord=core.update(core.seed('known',startKey,null),true,event.actor,stamp);s.records.put({id:startId,record:startRecord,dirty:true});}});
           }
         });});
@@ -26058,10 +26105,10 @@ window.FRANLEARN_FIREBASE_CONFIG={"apiKey":"AIzaSyASNG8lppj9Gg5EsgP55NcSB1jm08Qd
       for(const e of pending)await applyEvent(e);
       await reload();
     }
-    function enqueue(type,day,cardKey=''){
+    function enqueue(type,day,cardKey='',grade){
       try{
         if(closed)throw Error('履歴の記録は終了しています。');
-        const event={v:1,id:actor+'_'+(++sequence),actor,sequence,type,day:isoDay(day),cardKey,owner:owner?clone(owner):null};eventRecord(event);
+        const event={v:1,id:actor+'_'+(++sequence),actor,sequence,type,day:isoDay(day),cardKey,owner:owner?clone(owner):null,...(gradeMode&&type==='grade'?{grade}:{})};eventRecord(event);
         storage.setItem(JOURNAL+event.id,JSON.stringify(event));
         const job=ready.then(ok=>{if(!ok)throw Error('履歴を端末に保存できません。ページを読み込み直してください。');return serial(async()=>{await replay();emit(state.phase,state.message,day);notifyTabs();schedule();return true;});});
         return job.catch(error=>{fail(error);return false;});
@@ -26069,12 +26116,17 @@ window.FRANLEARN_FIREBASE_CONFIG={"apiKey":"AIzaSyASNG8lppj9Gg5EsgP55NcSB1jm08Qd
     }
     function startDay(){
       if(!state.ready)return null;
-      let first=null;for(const {record:r} of records.values())if(r.kind==='known'&&r.key.startsWith('start|')){const day=r.key.slice(6);if(first===null||day<first)first=day;}
+      let first=null;for(const {record:r} of records.values())if(r.kind==='known'&&r.key.startsWith(startPrefix)){const day=r.key.slice(startPrefix.length);if(first===null||day<first)first=day;}
       return first;
     }
     function days(){if(!state.ready)return [];return [...new Set([...records.values()].map(({record:r})=>r.key.split('|')[1]))].sort();}
     function summary(day){
       isoDay(day);const first=startDay();if(!first||day<first)return null;
+      if(gradeMode){
+        const result={again:0,hard:0,good:0,easy:0};
+        for(const [grade,label] of ['again','hard','good','easy'].entries()){const record=records.get(core.id('counts','grade|'+day+'|'+grade));if(record)result[label]=core.value(record.record);}
+        return result;
+      }
       const count=records.get(core.id('counts','flip|'+day));let perfect=0;
       for(const {record:r} of records.values())if(r.kind==='known'&&r.key.startsWith('perfect|'+day+'|'))perfect++;
       return {flips:count?core.value(count.record):0,perfect};
@@ -26084,7 +26136,7 @@ window.FRANLEARN_FIREBASE_CONFIG={"apiKey":"AIzaSyASNG8lppj9Gg5EsgP55NcSB1jm08Qd
       const importedOwner=ownerValue(input.owner),guard=accountGuard();
       if(importedOwner&&((owner&&!sameOwner(owner,importedOwner))||(guard.binding&&!sameOwner(guard.binding,importedOwner))))throw mismatch();
       const merged=new Map();for(const inputRecord of input.records){const r=validateRecord(inputRecord,core),id=core.id(r.kind,r.key);merged.set(id,core.merge(merged.get(id),r));}
-      const values=[...merged.values()],starts=values.filter(r=>r.key.startsWith('start|')).map(r=>r.key.slice(6)).sort();
+      const values=[...merged.values()],starts=values.filter(r=>r.key.startsWith(startPrefix)).map(r=>r.key.slice(startPrefix.length)).sort();
       if(values.length&&(!starts.length||values.some(r=>r.key.split('|')[1]<starts[0])))throw Error('履歴の開始日を確認できませんでした。');
       return {v:1,owner:importedOwner,records:values};
     }
@@ -26168,21 +26220,24 @@ window.FRANLEARN_FIREBASE_CONFIG={"apiKey":"AIzaSyASNG8lppj9Gg5EsgP55NcSB1jm08Qd
     const ready=(async()=>{
       try{
         await open();await replay();
-        if(![...records.values()].some(x=>x.record.key.startsWith('start|'))){
-          const event={v:1,id:actor+'_'+(++sequence),actor,sequence,type:'start',day:isoDay(dayNow()),cardKey:'',owner:owner?clone(owner):null};
+        if(![...records.values()].some(x=>x.record.key.startsWith(startPrefix))){
+          const event={v:1,id:actor+'_'+(++sequence),actor,sequence,type:startType,day:isoDay(dayNow()),cardKey:'',owner:owner?clone(owner):null};
           storage.setItem(JOURNAL+event.id,JSON.stringify(event));await replay();
         }
         state.ready=true;emit('local','履歴をこの端末に保存しています。');schedule(0);return true;
       }catch(error){fail(error);return false;}
     })();
     async function close(){closed=true;stopRemote();clearTimeout(timer);timer=null;authStop?.();transport?.close();channel?.close();for(const type of ['online','focus','storage','franlearn-sync-status'])events.removeEventListener(type,wake);await queue;db?.close();}
-    return Object.freeze({recordFlip:(d,k)=>enqueue('flip',d,k),recordPerfect:(d,k)=>enqueue('perfect',d,k),summary,startDay,days,status:()=>({...state}),whenReady:()=>ready,exportData,validateImport:validatedImport,importData,syncNow,close});
+    const recordMethods=gradeMode?{recordGrade:(d,k,g)=>enqueue('grade',d,k,g)}:{recordFlip:(d,k)=>enqueue('flip',d,k),recordPerfect:(d,k)=>enqueue('perfect',d,k)};
+    return Object.freeze({...recordMethods,summary,startDay,days,status:()=>({...state}),whenReady:()=>ready,exportData,validateImport:validatedImport,importData,syncNow,close});
   }
-  root.FranActivityFactory=Object.freeze({create,validateRecord,isoDay});
+  root.FranActivityFactory=Object.freeze({create:options=>create(options,false),validateRecord:validateActivityRecord,isoDay});
+  root.FranGradesFactory=Object.freeze({create:options=>create(options,true),validateRecord:validateGradeRecord,isoDay});
 })(globalThis);
 
 window.FranCloud=window.FranCloudFactory.create();
 window.FranActivity=window.FranActivityFactory.create();
+window.FranGrades=window.FranGradesFactory.create();
 /* ---------- master ---------- */
 function renderAll(){
   if(mode==='rfi'){rfiRender();return;}
