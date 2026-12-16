@@ -22105,7 +22105,7 @@ function _silentWav(sec){
 function kaStart(){try{if(!_ka){_ka=new Audio(_silentWav(0.5));_ka.loop=true;_ka.volume=0.001;_ka.preload='auto';}if(_ka.paused){const p=_ka.play();if(p&&p.catch)p.catch(()=>{});}}catch(e){}}
 function kaStop(){try{if(_ka)_ka.pause();}catch(e){}}
 // 実機切り分け用の診断（ビルド識別／indexロード状況／直近に実際に鳴った音源）
-const BUILD_ID='1216-0840'; // deploy-gh.ps1 が本番反映時に日時スタンプへ自動置換する
+const BUILD_ID='1216-1452'; // deploy-gh.ps1 が本番反映時に日時スタンプへ自動置換する
 let _lastSrc='—';
 function setDiag(){var e=document.getElementById('setDiag');if(!e)return;
   e.textContent='診断: ビルド '+BUILD_ID+' ／ AI音声index 仏'+audioSet.size+'・男'+audioSetM.size+'・日'+audioSetJa.size+' ／ 直近の音源: '+_lastSrc;}
@@ -23613,6 +23613,40 @@ function verbSequencePlan(key){
   const titles=[...new Set(plans.filter(p=>p.clip).map(p=>p.clip.title))];
   return {display:plans.map(p=>p.display).join(', '),texts:plans.map(p=>p.text),contexts:plans.map(p=>({verbKey:p.key})),clips:plans.map(p=>p.clip),title:titles.join(' / '),mixed:plans.some(p=>!p.clip)};
 }
+const VERB_JAPANESE_AUDIO={"être":{"meaning":"〜である","clipId":"goken375-375-015-001-ja","text":"何々である","key":"delf|A1|être","word":"être","sourceMeaning":"〜である"},"aller":{"meaning":"行く","clipId":"hakusuisha8908-8908-008-001-ja","text":"行く","key":"delf|A1|aller","word":"aller","sourceMeaning":"行く"},"faire":{"meaning":"する・作る","clipId":"hakusuisha8908-8908-004-005-ja","text":"する、作る","key":"delf|A1|faire","word":"faire","sourceMeaning":"する・作る"},"pouvoir":{"meaning":"〜できる","clipId":"goken375-375-020-001-ja","text":"何々できる","key":"delf|A1|pouvoir","word":"pouvoir","sourceMeaning":"〜できる"},"vouloir":{"meaning":"〜したい・欲しい","clipId":"hakusuisha8908-8908-009-021-ja","text":"欲しがる、何々したい","key":"delf|A1|vouloir","word":"vouloir","sourceMeaning":"〜したい・欲しい"},"devoir":{"meaning":"〜しなければ","clipId":"surugadai559-559-015-r021","text":"何々しなければならない","key":"delf|A1|devoir","word":"devoir","sourceMeaning":"〜しなければならない"},"venir":{"meaning":"来る","clipId":"hakusuisha8908-8908-008-012-ja","text":"来る","key":"delf|A1|venir","word":"venir","sourceMeaning":"来る"},"savoir":{"meaning":"知っている・〜できる","clipId":"hakusuisha8908-8908-037-021-ja","text":"知っている、何々できる","key":"delf|A1|savoir","word":"savoir","sourceMeaning":"知っている"},"dire":{"meaning":"言う","clipId":"goken375-375-019-001-ja","text":"言う","key":"delf|A1|dire","word":"dire","sourceMeaning":"言う"},"parler":{"meaning":"話す","clipId":"goken375-375-019-002-ja","text":"話す","key":"delf|A1|parler","word":"parler","sourceMeaning":"話す"},"finir":{"meaning":"終える","clipId":"surugadai559-559-016-r013","text":"終える","key":"delf|A2|finir","word":"finir","sourceMeaning":"終える"},"attendre":{"meaning":"待つ","clipId":"goken375-375-013-013-ja","text":"待つ","key":"delf|A2|attendre","word":"attendre","sourceMeaning":"待つ"},"partir":{"meaning":"出発する","clipId":"hakusuisha8908-8908-008-023-ja","text":"出発する","key":"delf|A1|partir","word":"partir","sourceMeaning":"出発する・去る"},"sortir":{"meaning":"出る・外出する","clipId":"hakusuisha8908-8908-008-039-ja","text":"出る、外出する","key":"delf|A1|sortir","word":"sortir","sourceMeaning":"出る"},"connaître":{"meaning":"知っている(面識)","clipId":"goken375-375-013-011-ja","text":"知っている、知り合いである","key":"delf|A1|connaître","word":"connaître","sourceMeaning":"知る(人)"},"lire":{"meaning":"読む","clipId":"hakusuisha8908-8908-013-003-ja","text":"読む","key":"delf|A1|lire","word":"lire","sourceMeaning":"読む"},"écrire":{"meaning":"書く","clipId":"goken375-375-021-014-ja","text":"書く","key":"delf|A1|écrire","word":"écrire","sourceMeaning":"書く"},"boire":{"meaning":"飲む","clipId":"goken375-375-024-005-ja","text":"飲む","key":"delf|A1|boire","word":"boire","sourceMeaning":"飲む"},"croire":{"meaning":"信じる・思う","clipId":"goken383-383-005-001-ja","text":"信じる、思う","key":"delf|A2|croire","word":"croire","sourceMeaning":"信じる・思う"},"recevoir":{"meaning":"受け取る","clipId":"gakken2873-2873-046-008-ja","text":"受け取る","key":"delf|A2|recevoir","word":"recevoir","sourceMeaning":"受け取る"},"ouvrir":{"meaning":"開ける","clipId":"gakken2873-2873-013-028-ja","text":"開ける","key":"delf|A1|ouvrir","word":"ouvrir","sourceMeaning":"開ける"},"courir":{"meaning":"走る","clipId":"goken375-375-037-003-ja","text":"走る","key":"delf|A1|courir","word":"courir","sourceMeaning":"走る"},"vivre":{"meaning":"生きる・暮らす","clipId":"goken383-383-009-005-ja","text":"生きる、暮らす","key":"delf|A2|vivre","word":"vivre","sourceMeaning":"生きる・暮らす"},"tenir":{"meaning":"持つ・つかむ","clipId":"goken383-383-008-016-ja","text":"つかんでいる、持っている","key":"delf|A2|tenir","word":"tenir","sourceMeaning":"持つ・つかむ"},"envoyer":{"meaning":"送る","clipId":"goken383-383-017-004-ja","text":"送る","key":"delf|A1|envoyer","word":"envoyer","sourceMeaning":"送る"},"falloir":{"meaning":"〜が必要だ・〜しなければ","clipId":"goken375-375-020-004-ja","text":"何々が必要である、何々しなければならない","key":"delf|A1|falloir","word":"falloir","sourceMeaning":"〜する必要がある・必要である"},"pleuvoir":{"meaning":"雨が降る","clipId":"goken375-375-043-001-ja","text":"雨が降る","key":"delf|A1|pleuvoir","word":"pleuvoir","sourceMeaning":"雨が降る"},"acheter":{"meaning":"買う","clipId":"goken375-375-023-001-ja","text":"買う","key":"delf|A1|acheter","word":"acheter","sourceMeaning":"買う"},"préférer":{"meaning":"〜の方を好む","clipId":"goken375-375-039-002-ja","text":"何々をより好む","key":"delf|A1|préférer","word":"préférer","sourceMeaning":"より好む"},"appeler":{"meaning":"呼ぶ・電話する","clipId":"goken375-375-019-006-ja","text":"呼ぶ、電話する","key":"delf|A2|appeler","word":"appeler","sourceMeaning":"呼ぶ・電話する"},"manger":{"meaning":"食べる","clipId":"goken375-375-024-004-ja","text":"食べる","key":"delf|A1|manger","word":"manger","sourceMeaning":"食べる"},"commencer":{"meaning":"始める","clipId":"crown36570-36570-frbs-0391-2","text":"始める","key":"delf|A2|commencer","word":"commencer","sourceMeaning":"始める"},"payer":{"meaning":"払う","clipId":"goken375-375-023-008-ja","text":"支払う","key":"delf|A1|payer","word":"payer","sourceMeaning":"払う"},"se lever":{"meaning":"起きる・立ち上がる","clipId":"goken375-375-017-003-ja","text":"立ち上がる、起きる、起床する","key":"delf|A1|se lever","word":"se lever","sourceMeaning":"起きる・立つ"},"aimer":{"meaning":"愛する・好きである","clipId":"goken375-375-039-001-ja","text":"愛する、好む","key":"delf|A1|aimer","word":"aimer","sourceMeaning":"好む・愛する"},"se coucher":{"meaning":"寝る・横になる","clipId":"goken375-375-017-001-ja","text":"寝る、横になる","key":"delf|A1|se coucher","word":"se coucher","sourceMeaning":"寝る"},"employer":{"meaning":"使う・雇う","clipId":"surugadai574-574-024-r017","text":"使用する、雇用する","key":"delf|B1|employer","word":"employer","sourceMeaning":"雇う・用いる"},"dormir":{"meaning":"眠る","clipId":"goken375-375-017-002-ja","text":"眠る","key":"delf|A1|dormir","word":"dormir","sourceMeaning":"眠る"},"sentir":{"meaning":"感じる・においを嗅ぐ","clipId":"hakusuisha8908-8908-003-025-ja","text":"嗅ぐ、感じる","key":"delf|A2|sentir","word":"sentir","sourceMeaning":"感じる・匂う"},"mourir":{"meaning":"死ぬ","clipId":"goken383-383-009-004-ja","text":"死ぬ","key":"delf|A2|mourir","word":"mourir","sourceMeaning":"死ぬ"},"naître":{"meaning":"生まれる","clipId":"goken383-383-009-003-ja","text":"生まれる","key":"delf|A2|naître","word":"naître","sourceMeaning":"生まれる"},"rire":{"meaning":"笑う","clipId":"goken383-383-005-014-ja","text":"笑う","key":"delf|A1|rire","word":"rire","sourceMeaning":"笑う"},"suffire":{"meaning":"足りる・十分である","clipId":"crown36570-36570-frbs-0940-2","text":"十分である","key":"delf|B1|suffire","word":"suffire","sourceMeaning":"十分である・足りる"},"se taire":{"meaning":"黙る","clipId":"crown36570-36570-frbs-0380-2","text":"黙る","key":"delf|A2|se taire","word":"se taire","sourceMeaning":"黙る"},"s'asseoir":{"meaning":"座る","clipId":"gakken2873-2873-012-003-ja","text":"座る","key":"delf|A1|s'asseoir","word":"s'asseoir","sourceMeaning":"座る"},"valoir":{"meaning":"〜の価値がある","clipId":"surugadai559-559-064-r020","text":"価値がある","key":"delf|B1|valoir","word":"valoir","sourceMeaning":"価値がある。valoir mieux で、〜した方がよい"}};
+const VERB_JAPANESE_AI_TEXT={"avoir":"持つ。何々がある","rendre":"返す。何々の状態にする","suivre":"ついて行く。授業を取る"};
+// Keep display labels separate from Japanese speech. Every human clip is bound
+// to a reviewed verb meaning and the existing vocabulary recording identity.
+function verbJapanesePlan(key){
+  const original=verbAudioOriginal(key);if(!original)return null;
+  const binding=VERB_JAPANESE_AUDIO[original.v.inf];let clip=null;
+  if(binding&&binding.meaning===original.v.jp){
+    clip=recordedJapaneseForCard(binding.key).find(c=>c.id===binding.clipId&&!c.audioOnly&&c.text===binding.text&&Array.isArray(c.bindings)&&c.bindings.some(b=>b.key===binding.key&&b.word===binding.word&&b.meaning===binding.sourceMeaning))||null;
+  }
+  const text=clip?.text||VERB_JAPANESE_AI_TEXT[original.v.inf]||original.v.jp;
+  return {text,clip,meaning:original.v.jp,display:original.v.inf+'（'+tenseName(original.tense)+'）'+text,
+    context:{verbMeaningKey:key,meaning:original.v.jp,text,clipId:clip?.id||null},
+    source:clip?recordedSourceTitle(clip)+'（原音声を優先）':'AI音声'};
+}
+async function playVerbMeaningStep(text,context,isCurrent=()=>true,onSource=null){
+  const plan=verbJapanesePlan(context?.verbMeaningKey);
+  if(!plan||context.meaning!==plan.meaning||context.text!==text||plan.text!==text||(context.clipId||null)!==(plan.clip?.id||null))return false;
+  const request=tapSpeakRequest,callerIsCurrent=isCurrent;isCurrent=()=>request===tapSpeakRequest&&callerIsCurrent();
+  if(!isCurrent())return 'cancel';if(synth)synth.cancel();
+  if(plan.clip){
+    if(onSource)onSource('原音声');
+    const result=await playUrl(plan.clip.url,'ja',null);
+    if(!isCurrent())return 'cancel';
+    if(result!==false)return result;
+  }
+  // Use the pre-rendered Japanese neural voice, even if an old device/online
+  // voice preference is saved. Never pronounce French labels with a Japanese voice.
+  const url=await nativeUrl(text,'ja');if(!isCurrent())return 'cancel';if(!url)return false;
+  if(onSource)onSource('AI音声');
+  const playing=playUrl(url,'ja',null);setMedia(text,'日本語 · AI音声');
+  const result=await playing;return isCurrent()?result:'cancel';
+}
+
 function verbAudioURLs(bookId=null){
   const sourceIds=bookId?new Set(verbLibrarySources(bookId).map(s=>s.id)):null,urls=new Set();
   const keys=new Set([...Object.keys(VERB_RECORDINGS.forms||{}),...Object.keys(VERB_RECORDINGS.sequences||{}),...Object.keys(VERB_RECORDINGS.formAlternatives||{}),...Object.keys(VERB_RECORDINGS.sequenceAlternatives||{})]);
@@ -23916,7 +23950,8 @@ function applyCardPractice(card,key,item,onPlay){
     button.onclick=()=>{speak(plan.ex,icon);if(onPlay)onPlay();};
   }
 }
-async function playPracticeStep(text,lang,context,example,isCurrent=()=>true){
+async function playPracticeStep(text,lang,context,example,isCurrent=()=>true,onSource=null){
+  if(lang==='ja'&&context?.verbMeaningKey)return playVerbMeaningStep(text,context,isCurrent,onSource);
   if(lang==='fr'&&context?.verbKey)return playVerbStep(context.verbKey,text,isCurrent);
   if(!example)return speakLang(text,lang,isCurrent,context);
   const known=example.kind==='word'?recordedBoundWord(text,example):practiceExamples().byId.get(example.id);
@@ -24397,7 +24432,7 @@ const hffr=document.getElementById('hffr'), hffripa=document.getElementById('hff
 function hfBuild(){
   if(isVerb()){
     const t=verbTense==='all'?'pres':verbTense;
-    hfList=filtered().filter(o=>Array.isArray(o.it[t])&&verbSequencePlan('verb|'+o.it.inf+'|'+t)).map(o=>{const key='verb|'+o.it.inf+'|'+t,plan=verbSequencePlan(key);return {w:o.it[t].filter(f=>f!=='—').join(', '),wordDisplay:plan.display,wordTexts:plan.texts,wordContexts:plan.contexts,wordClips:plan.clips,ipa:o.it.ipa,jp:o.it.inf+'（'+tenseName(t)+'）'+o.it.jp,ex:'',k:key,verbSource:verbSourceCaption(key)};});
+    hfList=filtered().filter(o=>Array.isArray(o.it[t])&&verbSequencePlan('verb|'+o.it.inf+'|'+t)).map(o=>{const key='verb|'+o.it.inf+'|'+t,plan=verbSequencePlan(key),japanese=verbJapanesePlan(key);return {w:o.it[t].filter(f=>f!=='—').join(', '),wordDisplay:plan.display,wordTexts:plan.texts,wordContexts:plan.contexts,wordClips:plan.clips,ipa:o.it.ipa,jp:japanese.display,meaningText:japanese.text,meaningContext:japanese.context,meaningSource:japanese.source,ex:'',k:key,verbSource:verbSourceCaption(key)};});
   }else{
     hfList=filtered().map(o=>{const key=keyOf(o.it),plan=practicePlan(o.it,key);return {w:o.it.w,wordDisplay:plan.wordDisplay,wordTexts:plan.wordTexts,wordClips:plan.wordClips,ipa:plan.wordIPA,jp:plan.jp,ex:plan.ex,exjp:plan.exjp,meaningContext:plan.meaningContext,exampleClip:plan.example,k:key,tk:(multiSel.length>1?(o.it._ft||o.it._tk):null)};});
   }
@@ -24412,19 +24447,20 @@ function hfShow(){
   hfex.textContent=(hfexchk.checked&&it.ex)?it.ex:'';
   hfexjpEl.textContent=(hfexchk.checked&&it.exjp)?it.exjp:'';
   sourceEl.textContent=it.verbSource||(hfexchk.checked?(it.exampleClip?'例文の原音声：'+it.exampleClip.title:(it.ex?'例文：アプリ独自':'例文はありません。')):'');
+  if(it.meaningSource)sourceEl.append(document.createElement('br'),document.createTextNode('日本語：'+it.meaningSource));
   hfidxEl.textContent=(hfIdx+1)+' / '+hfList.length+(vocabRankLabel(it.k)?'　｜ '+vocabRankLabel(it.k):'')+(it.tk?'　｜ '+it.tk:'')+(rangeSel!=='all'?'　[区間 '+rangeLabel()+']':'');
   hfMarkUI();
 }
 function hfMarkUI(){const it=hfList[hfIdx];const m=it?markOf(it.k):'';document.querySelectorAll('[data-hm]').forEach(b=>b.classList.toggle('on',b.dataset.hm===m));}
 function hfSteps(it){
-  const quick=hfPace==='quick',meaning=it.meaningContext||null;
+  const quick=hfPace==='quick',meaning=it.meaningContext||null,japanese=it.meaningText??it.jp;
   const words=(it.wordTexts||[it.w]).map((text,i)=>['仏語',text,'fr',it.wordContexts?.[i]||null,it.wordClips?.[i]||null]);
   if(hfDir==='jp2fr'){
-    const steps=[['日本語',it.jp,'ja',meaning],...words];
+    const steps=[['日本語',japanese,'ja',meaning],...words];
     if(!quick&&hfExamples&&it.ex){if(it.exjp)steps.push(['例文(日)',it.exjp,'ja']);steps.push(['例文(仏)',it.ex,'fr',null,it.exampleClip]);}
     return steps;
   }
-  const steps=[...words,['日本語',it.jp,'ja',meaning]];
+  const steps=[...words,['日本語',japanese,'ja',meaning]];
   if(!quick){steps.push(...words);if(hfExamples&&it.ex){steps.push(['例文(仏)',it.ex,'fr',null,it.exampleClip]);if(it.exjp)steps.push(['例文(日)',it.exjp,'ja']);steps.push(['例文(仏)',it.ex,'fr',null,it.exampleClip]);}}
   return steps;
 }
@@ -24452,12 +24488,13 @@ async function hfPlay(){
     for(let rep=0;rep<repeats;rep++){
       for(let si=0;si<steps.length;si++){
         if(token!==hfToken)return;
-        hfstage.textContent=steps[si][0]+(repeats>1?'　('+(rep+1)+'/'+repeats+')':'');
+        const stepLabel=steps[si][0]+(repeats>1?'　('+(rep+1)+'/'+repeats+')':'');hfstage.textContent=stepLabel;
         const context=steps[si][3]||null,example=steps[si][4]||null;
         if(example||recordedMeaningForPlayback(steps[si][1],steps[si][2],context))hfstage.textContent+=' · 原音声';
-        const result=await playPracticeStep(steps[si][1],steps[si][2],context,example,()=>token===hfToken);
-        if(result===false&&context?.verbKey){
-          hfStop();hfstage.textContent='活用音声を読み込めませんでした。接続を確認して、再生を押すと同じ項目からやり直せます。';return;
+        const result=await playPracticeStep(steps[si][1],steps[si][2],context,example,()=>token===hfToken,source=>{if(token===hfToken)hfstage.textContent=stepLabel+' · '+source;});
+        if(result===false&&(context?.verbKey||context?.verbMeaningKey)){
+          const failedAudio=context.verbMeaningKey?'日本語音声':'活用音声';
+          hfStop();hfstage.textContent=failedAudio+'を読み込めませんでした。接続を確認して、再生を押すと同じ項目からやり直せます。';return;
         }
         if(result===false&&example)hfstage.textContent=(example.kind==='word'?'単語':'例文')+'の原音声を再生できませんでした。';
         if(token!==hfToken)return;
