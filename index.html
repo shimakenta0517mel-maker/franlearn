@@ -887,6 +887,13 @@ body.dark .daily-history-today{background:rgba(120,176,255,.09)}
 @media(min-width:640px){.daily-history-summary{grid-template-columns:repeat(4,minmax(0,1fr))}.daily-history-summary dd{font-size:25px}.daily-history-summary .daily-history-total-time{font-size:21px}.daily-history-navigation{max-width:440px}.daily-history-table th,.daily-history-table td{padding:9px 12px}.daily-history-table,.daily-history-table .daily-history-duration{font-size:13px}}
 
 .barrow.verbfilters{flex-wrap:wrap;white-space:normal;overflow:visible}.verbsource{display:flex;align-items:center;gap:8px;flex-basis:100%;font-size:12px;margin:6px 0}.verbsource select{font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:8px;padding:8px;min-width:0;max-width:100%;flex:1}
+/* Full meaning lists grow with the card; Japanese concealment still owns the .jp parent. */
+  .meaning-row{display:block;overflow-wrap:anywhere;line-height:1.55}
+  .meaning-row+.meaning-row{margin-top:.3em}
+  .meaning-form{font-size:.86em;font-weight:600;color:var(--bleu);margin-left:.35em}
+  .meaning-audio-note{display:block;font-size:12px;line-height:1.5;color:var(--muted);margin-top:8px}
+  .typefb-meanings{margin-top:10px;font-size:15px}
+  body.dark .meaning-form{color:#9ac8ff}
 </style>
 </head>
 <body>
@@ -15649,6 +15656,43 @@ function delfEntryIdentity(word){
   for(const level of DELF_LEVEL_ORDER)DECKS.delf.tabs[level].items=levels[level];
   delete DECKS.scene;
 })();
+/* ---------- Shared meaning display; vocabulary and audio remain canonical ---------- */
+function delfMeaningKey(value){
+  // Only spelling/punctuation spacing is normalized; never split, reorder, or infer senses.
+  return String(value??'').normalize('NFKC').replace(/\s+/gu,'').replace(/[’‘]/gu,"'").replace(/[“”]/gu,'"').replace(/[,、;；･・／/]/gu,'・').replace(/[.。]+$/u,'');
+}
+function delfMeaningEntries(item,key){
+  // Today cards carry only their primary fields; resolve the same card's retained variants by key.
+  const [category,tab,...words]=String(key||'').split('|');
+  const source=DECKS[category]?.tabs?.[tab]?.items.find(value=>value.w===words.join('|'))||item;
+  const canonical=source._practicePlan?.w||source.w;
+  const formKey=value=>String(value??'').normalize('NFKC').replace(/[’‘]/gu,"'").trim().replace(/\s+/gu,' ').toLowerCase();
+  const knownForms=new Set([canonical,source.displayW,...(WORD_GENDER_FORMS[key]||[])].filter(Boolean).map(formKey));
+  const entries=[],byMeaning=new Map();
+  for(const [index,variant] of [source,...(source.delfVariants||[])].entries()){
+    const jp=String(variant.jp??'').trim(),meaningKey=delfMeaningKey(jp);if(!meaningKey)continue;
+    let entry=byMeaning.get(meaningKey);
+    if(!entry){entry={jp,forms:[],primary:index===0};entries.push(entry);byMeaning.set(meaningKey,entry);}
+    const form=String(variant.w??'').trim();
+    if(index>0&&form&&!knownForms.has(formKey(form))&&!entry.forms.some(value=>formKey(value)===formKey(form)))entry.forms.push(form);
+  }
+  return entries;
+}
+function renderMeaningList(target,entries,{showForms=true}={}){
+  if(!target)return;
+  target.replaceChildren();target.lang='ja';target.classList.toggle('meaning-list',entries.length>1);
+  for(const entry of entries){
+    const row=document.createElement('span');row.className='meaning-row';
+    if(entry.primary)row.dataset.meaningPrimary='true';
+    const meaning=document.createElement('span');meaning.textContent=entry.jp;row.appendChild(meaning);
+    if(showForms&&entry.forms?.length){
+      const form=document.createElement('span');form.className='meaning-form';form.lang='fr';form.textContent='（'+entry.forms.join(' / ')+'）';row.appendChild(form);
+    }
+    target.appendChild(row);
+  }
+}
+/* ---------- End shared meaning display ---------- */
+
 function delfAppendVariants(card,item,onPlay){
   if(!item.delfVariants?.length)return;
   const details=document.createElement('details');details.className='delfvariants';
@@ -23450,6 +23494,26 @@ DECKS.delf.tabs["A2"].items.push({key:"delf|A2|un appareil",w:"un appareil",ipa:
 {const it=DECKS["delf"].tabs["B2"].items.find(it=>it.w==="citadin");(it.delfVariants||(it.delfVariants=[])).push({w:"le citadin",jp:"都会に住む人",pos:"名詞",ex:"Les citadins apprécient ce parc.",exjp:"都会に住む人たちはこの公園を気に入っています。",ipa:""});}
 {const it=DECKS["delf"].tabs["B1"].items.find(it=>it.w==="la croûte");(it.delfVariants||(it.delfVariants=[])).push({w:"la croûte",jp:"パンなどの外皮",pos:"名詞・女性",ipa:"[la kʁut]",ex:"La croûte du pain est dorée.",exjp:"パンの皮はきつね色です。"});}
 /*===AUDIOFRENCH_IMPORT_END===*/
+/*===ADDITIONAL_MAIN_MEANINGS_START===*/
+(()=>{
+ const additions=[
+  {key:"delf|A2|louer",variant:{w:"louer",pos:"動詞",jp:"褒める・称賛する",ex:"Le jury loue la clarté de ce projet.",exjp:"審査員団は、この企画の分かりやすさを称賛しています。",ipa:"[lwe]"}},
+  {key:"delf|A2|manquer",variant:{w:"manquer de",ipa:"[mɑ̃ke də]",pos:"動詞句",jp:"危うく〜するところだった（＋不定詞）",ex:"J'ai manqué de tomber en descendant du bus.",exjp:"バスを降りるとき、私は危うく転ぶところでした。"}},
+  {key:"delf|A1|prendre",variant:{w:"prendre",pos:"動詞",jp:"（飲み物・薬を）飲む・服用する",ex:"Elle prend son médicament avec un verre d'eau.",exjp:"彼女はコップ一杯の水で薬を飲みます。",ipa:"[pʁɑ̃dʁ]"}},
+  {key:"delf|A1|prendre",variant:{w:"prendre",pos:"動詞",jp:"（時間が）かかる・（時間を）要する",ex:"Le trajet prend vingt minutes à vélo.",exjp:"自転車なら移動に20分かかります。",ipa:"[pʁɑ̃dʁ]"}},
+  {key:"delf|B2|un air",variant:{w:"un air",pos:"名詞・男性",jp:"曲・メロディー・旋律",ex:"Il fredonne un air que je connais.",exjp:"彼は私が知っているメロディーを口ずさんでいます。",ipa:"[œ̃n‿ɛʁ]"}},
+  {key:"delf|A2|passer",variant:{w:"passer",pos:"動詞",jp:"（別の状態・段階へ）移る・変わる",ex:"Le feu passe du rouge au vert.",exjp:"信号が赤から青に変わります。",ipa:"[pɑse]"}},
+  {key:"delf|A2|passer",variant:{w:"passer",pos:"動詞",jp:"（映画・番組などを）上映する・放送する",ex:"Ce cinéma passe un documentaire ce soir.",exjp:"この映画館では今夜、ドキュメンタリー映画を上映します。",ipa:"[pɑse]"}}
+ ];
+ for(const {key,variant} of additions){
+  const [category,tab,...words]=key.split("|");
+  const item=DECKS[category]?.tabs?.[tab]?.items.find(row=>row.w===words.join("|"));
+  if(!item)throw new Error("Missing additional-meaning card: "+key);
+  item.delfVariants=[...(item.delfVariants||[]),variant];
+ }
+})();
+/*===ADDITIONAL_MAIN_MEANINGS_END===*/
+
 /*===VOCAB_FREQUENCY_START===*/
 // Derived ordering adapted from Lexique 4.10 (New, Pallier, Schalchli, Bourgin & Gimenes, 2026).
 // Source: https://www.lexique.org/ ; https://www.lexique.org/databases/Lexique/Lexique410.zip
@@ -23863,7 +23927,7 @@ function _silentWav(sec){
 function kaStart(){try{if(!_ka){_ka=new Audio(_silentWav(0.5));_ka.loop=true;_ka.volume=0.001;_ka.preload='auto';}if(_ka.paused){const p=_ka.play();if(p&&p.catch)p.catch(()=>{});}}catch(e){}}
 function kaStop(){try{if(_ka)_ka.pause();}catch(e){}}
 // 実機切り分け用の診断（ビルド識別／indexロード状況／直近に実際に鳴った音源）
-const BUILD_ID='1217-0007'; // deploy-gh.ps1 が本番反映時に日時スタンプへ自動置換する
+const BUILD_ID='1217-0738'; // deploy-gh.ps1 が本番反映時に日時スタンプへ自動置換する
 let _lastSrc='—';
 function setDiag(){var e=document.getElementById('setDiag');if(!e)return;
   e.textContent='診断: ビルド '+BUILD_ID+' ／ AI音声index 仏'+audioSet.size+'・男'+audioSetM.size+'・日'+audioSetJa.size+' ／ 直近の音源: '+_lastSrc;}
@@ -25302,7 +25366,7 @@ function renderLearn(){
     c.innerHTML=
       '<div class="cardtop"><span class="num">'+(cat==='delf'?vocabRankLabel(k):'#'+o.n)+'</span>'+(cat==='delf'?'<span class="listpos" title="絞り込んだ結果の表示順">表示 '+o.n+'</span>':'')+(multiSel.length>1&&it._tk?'<span class="srctag">'+(it._ft||it._tk)+'</span>':'')+'<span class="cnt" data-c>'+I_EYE+cOf(k)+'</span>'+(eOf(k)?'<span class="cnt err">'+I_LOOP+eOf(k)+'</span>':'')+'<span class="cnt" data-sync-mark'+(mk?'':' hidden')+'>'+(mk?MARKS[mk].short:'')+'</span>'+'</div>'+
       '<div class="wordrow"><span class="word" lang="fr">'+it.w+'</span>'+(it.ipa?'<span class="ipa">'+it.ipa+'</span>':'')+'<span class="pos" data-pos="'+posCat(it.pos)+'">'+it.pos+'</span><button class="play" title="再生" aria-label="発音を再生">'+SPK+'</button></div>'+
-      '<div class="jp">'+it.jp+'</div>'+
+      '<div class="jp"></div>'+
       '<div class="ex"><div class="exfr" lang="fr"><span class="ico">'+SPKSM+'</span><span>'+it.ex+'</span></div><div class="exjp">'+it.exjp+'</div></div>'+
       (it.note?'<div class="note"><svg class="ic" viewBox="0 0 24 24" fill="currentColor"><path d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04a1 1 0 0 0 0-1.41l-2.34-2.34a1 1 0 0 0-1.41 0l-1.83 1.83 3.75 3.75z"/></svg> '+it.note+'</div>':'')+
       foot;
@@ -25702,6 +25766,7 @@ async function playCardWords(texts,button,clips=[],callerIsCurrent=()=>true){
 function applyCardPractice(card,key,item,onPlay){
   const plan=practicePlan(item,key);card._practicePlan=plan;
   card.dataset.studyKey=key;card.dataset.mainWord=item.w;
+  renderMeaningList(card.querySelector('.jp'),delfMeaningEntries(item,key));
   const word=card.querySelector('.word'),row=card.querySelector('.wordrow'),play=card.querySelector('.play');
   word.textContent=plan.wordDisplay;
   row.classList.toggle('has-gender',plan.wordTexts.length>1||plan.wordDisplay!==item.w);
@@ -25849,7 +25914,7 @@ function renderGlobalSearch(){
     c.innerHTML=
       '<div class="cardtop"><button class="deckjump" data-j>'+(CAT_ICON[r.cid]||'')+' '+r.clabel+' › '+r.tk+'</button><span class="num">'+(vocabRankLabel(k)||'#'+r.n)+'</span>'+'</div>'+
       '<div class="wordrow"><span class="word" lang="fr">'+it.w+'</span>'+(it.ipa?'<span class="ipa">'+it.ipa+'</span>':'')+'<span class="pos" data-pos="'+posCat(it.pos)+'">'+it.pos+'</span><button class="play" title="再生" aria-label="発音を再生">'+SPK+'</button></div>'+
-      '<div class="jp">'+it.jp+'</div>'+
+      '<div class="jp"></div>'+
       '<div class="ex"><div class="exfr" lang="fr"><span class="ico">'+SPKSM+'</span><span>'+it.ex+'</span></div><div class="exjp">'+it.exjp+'</div></div>'+foot;
     const pb=c.querySelector('.play');
     c.querySelector('.word').onclick=()=>speak(it.w,pb);
@@ -26112,6 +26177,8 @@ function renderTest(){
           checked=true;recordDailyActivity('flip',it.k);wasOk=answerMatches(inp.value,it.w);inp.readOnly=true;
           if(wasOk){inp.classList.add('ok');fb.innerHTML='<span style="color:var(--green-text);font-weight:700">'+I_CHECK+' 正解！</span>　'+wordDisplay+(wordIPA?' <span class="ipa">'+wordIPA+'</span>':'')+(it.ex?'<div class="typefb-ex" lang="fr">'+it.ex+'</div>':'');sfxOk();srsPass(it.k);}
           else{inp.classList.add('ng');fb.innerHTML='正解：<b>'+wordDisplay+'</b>'+(wordIPA?' <span class="ipa">'+wordIPA+'</span>':'')+(it.ex?'<div class="typefb-ex" lang="fr">'+it.ex+'</div>':'');sfxNg();addErr(it.k);srsFail(it.k);}
+          const meanings=document.createElement('div');meanings.className='typefb-meanings';
+          renderMeaningList(meanings,delfMeaningEntries(it,it.k));fb.insertBefore(meanings,fb.querySelector('.typefb-ex'));
           rememberTestFeedback(it,renderToken);playTestWord(it,renderToken);btn.innerHTML='次へ '+I_PLAY;btn.classList.toggle('ok',wasOk);
         }else{
           if(wasOk&&!todayMode){known[it.k]=1;sv('fl_known',known);}
@@ -26160,7 +26227,8 @@ function renderTest(){
     testGradeChoices={it,token:renderToken,fingerprint:testSrsFingerprint(it.k),plans:[0,1,2,3].map(g=>srsCalc(gradeState,g,gradeTime))};
     const GR=[['0','もう一度','1'],['1','難しい','2'],['2','できた','3'],['3','簡単','4']];
     const gradeBtns=GR.map(([g,lbl,kc])=>'<button class="gbtn" data-g="'+g+'">'+lbl+'<span class="iv">'+srsDelayLabel(testGradeChoices.plans[Number(g)].ms)+'</span><span class="kc">'+kc+'</span></button>').join('')+'<button type="button" class="gbtn perfect" id="testPerfect" title="完璧として通常の学習・出題から外す">完璧<span class="iv">学習済み</span><span class="kc">5</span></button>';
-    cardArea.innerHTML='<div class="flash revealed"><span class="tag">'+TG+'</span><span class="tag pos">'+it.pos+'</span><div class="front" lang="fr">'+wordDisplay+'</div>'+(wordIPA?'<div class="frontipa">'+wordIPA+'</div>':'')+'<div class="answer"><div class="ansmain">'+it.jp+'</div><div class="test-example-row"><button type="button" class="ansex test-example" lang="fr" aria-label="例文を再生" aria-pressed="false"></button><button type="button" class="test-example-copy" aria-label="フランス語の例文を全文コピー">コピー</button></div><span class="test-copy-status" role="status" aria-live="polite" aria-atomic="true"></span><div class="ansexjp"></div><span class="test-example-source"></span><p class="test-example-status" role="status" aria-live="polite"></p></div></div><div class="grade4">'+gradeBtns+'</div><div class="test-keyhint">キー 1〜4で採点・5で完璧</div>';
+    cardArea.innerHTML='<div class="flash revealed"><span class="tag">'+TG+'</span><span class="tag pos">'+it.pos+'</span><div class="front" lang="fr">'+wordDisplay+'</div>'+(wordIPA?'<div class="frontipa">'+wordIPA+'</div>':'')+'<div class="answer"><div class="ansmain"></div><div class="test-example-row"><button type="button" class="ansex test-example" lang="fr" aria-label="例文を再生" aria-pressed="false"></button><button type="button" class="test-example-copy" aria-label="フランス語の例文を全文コピー">コピー</button></div><span class="test-copy-status" role="status" aria-live="polite" aria-atomic="true"></span><div class="ansexjp"></div><span class="test-example-source"></span><p class="test-example-status" role="status" aria-live="polite"></p></div></div><div class="grade4">'+gradeBtns+'</div><div class="test-keyhint">キー 1〜4で採点・5で完璧</div>';
+    renderMeaningList(cardArea.querySelector('.ansmain'),delfMeaningEntries(it,it.k));
     appendWordLinks(cardArea.querySelector('.flash.revealed'),it.k);appendMenuSource(cardArea.querySelector('.flash.revealed'),it.k);
     wireTestWord(it,renderToken);
     const exampleButton=cardArea.querySelector('.test-example'),exampleJP=cardArea.querySelector('.ansexjp'),exampleSource=cardArea.querySelector('.test-example-source'),exampleStatus=cardArea.querySelector('.test-example-status');
@@ -26214,7 +26282,7 @@ function hfBuild(){
     const t=verbTense==='all'?'pres':verbTense;
     hfList=filtered().filter(o=>Array.isArray(o.it[t])&&verbSequencePlan('verb|'+o.it.inf+'|'+t)).map(o=>{const key='verb|'+o.it.inf+'|'+t,plan=verbSequencePlan(key),japanese=verbJapanesePlan(key);return {w:o.it[t].filter(f=>f!=='—').join(', '),wordDisplay:plan.display,wordTexts:plan.texts,wordContexts:plan.contexts,wordClips:plan.clips,ipa:o.it.ipa,jp:japanese.display,meaningText:japanese.text,meaningContext:japanese.context,meaningSource:japanese.source,ex:'',k:key,verbSource:verbSourceCaption(key)};});
   }else{
-    hfList=filtered().map(o=>{const key=keyOf(o.it),plan=practicePlan(o.it,key);return {w:o.it.w,wordDisplay:plan.wordDisplay,wordTexts:plan.wordTexts,wordClips:plan.wordClips,ipa:plan.wordIPA,jp:plan.jp,ex:plan.ex,exjp:plan.exjp,meaningContext:plan.meaningContext,exampleClip:plan.example,k:key,tk:(multiSel.length>1?(o.it._ft||o.it._tk):null)};});
+    hfList=filtered().map(o=>{const key=keyOf(o.it),plan=practicePlan(o.it,key);return {w:o.it.w,wordDisplay:plan.wordDisplay,wordTexts:plan.wordTexts,wordClips:plan.wordClips,ipa:plan.wordIPA,jp:plan.jp,meanings:delfMeaningEntries(o.it,key),ex:plan.ex,exjp:plan.exjp,meaningContext:plan.meaningContext,exampleClip:plan.example,k:key,tk:(multiSel.length>1?(o.it._ft||o.it._tk):null)};});
   }
   hfIdx=0;hfShow();hfPresetUI();
 }
@@ -26223,7 +26291,11 @@ function hfShow(){
   const hfexjpEl=document.getElementById('hfexjp'),sourceEl=document.getElementById('hfExampleSource');
   if(!hfList.length){hffr.textContent='—';hffripa.textContent='';hfjp.textContent='項目がありません';hfex.textContent='';hfexjpEl.textContent='';sourceEl.textContent='';hfidxEl.textContent='';return;}
   const it=hfList[hfIdx];
-  hffr.textContent=it.wordDisplay||it.w;hffripa.textContent=it.ipa||'';hfjp.textContent=it.jp;
+  hffr.textContent=it.wordDisplay||it.w;hffripa.textContent=it.ipa||'';
+  renderMeaningList(hfjp,it.meanings?.length>1?it.meanings:[{jp:it.jp,forms:it.meanings?.[0]?.forms||[],primary:true}]);
+  if(it.meanings?.length>1){
+    const note=document.createElement('span');note.className='meaning-audio-note';note.textContent='日本語音声：'+it.jp+'（代表の意味）';hfjp.appendChild(note);
+  }
   hfex.textContent=(hfexchk.checked&&it.ex)?it.ex:'';
   hfexjpEl.textContent=(hfexchk.checked&&it.exjp)?it.exjp:'';
   sourceEl.textContent=it.verbSource||(hfexchk.checked?(it.exampleClip?'例文の原音声：'+it.exampleClip.title:(it.ex?'例文：アプリ独自':'例文はありません。')):'');
